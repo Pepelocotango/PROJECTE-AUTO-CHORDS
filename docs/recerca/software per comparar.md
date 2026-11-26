@@ -701,3 +701,339 @@ candaus i exportació.
 La comparació no diu que hàgem de canviar el model: diu que **el punt més
 millorable és el flux de proposta/aplicació i el pas de beats a trams**, no el
 motor de recalc.
+
+---
+
+## 10. Fonts i flux extern detallat
+
+> **Data de consulta:** 2026-11-26. Les URLs poden canviar; per als algorismes
+> mana el codi dels repos clonats. Les referències `fitxer:línia` dels repos
+> externs són orientatives.
+
+### 10.1 Song Master Pro — flux pas a pas
+
+1. `File > Open` l'àudio; l'app analitza i crea les pistes **Bars**, **Beats** i
+   **Time Signature**.
+2. Revisa el compàs a la **Time Signature Track** (`Alt+T` per mostrar/amagar).
+3. Corregeix la graella amb la **Bar menu**: `Shift Beats Left/Right`,
+   `Halve/Double BPM`, `Modify bars in loop region…`, `Edit bar times`
+   (`Shift+drag` una línia, `drag` totes, `Ctrl+Alt+drag` només les de la dreta).
+4. Per rubato o errors grossos: **Notes Track** → `N` als inicis de compàs →
+   `Right-click > Convert selected markers to bars`.
+5. Exporta des de **Pitches** (Pro): `Add Meta Data > Meta Options…` → marca
+   **Tempo Map** → `Save MIDI` o `Drag MIDI`.
+6. Importa **primer** el tempo map al DAW; alguns DAWs només l'adopten en un
+   projecte nou.
+
+**On viu:** pistes Bars + Time Signature, dins `.smsong`.
+**Export:** SMF amb tempo map (i notes/metadata si vols).
+
+Fonts:
+- https://docs.aurallysound.com/docs/tracks/bar-track
+- https://docs.aurallysound.com/docs/tracks/time-signature-track
+- https://docs.aurallysound.com/docs/song-master-pro/pitch
+- https://docs.aurallysound.com/docs/basics/File%20Management
+- https://docs.aurallysound.com/docs/release-notes/release_notes_5.2
+- https://docs.aurallysound.com/blog/version%202.0
+- https://docs.aurallysound.com/docs/song-master-pro/exporting-songs
+
+### 10.2 Logic Pro — Smart Tempo + Beat Mapping
+
+1. Tria **Project Tempo mode**: **Adapt** (el projecte seguix el fitxer) o
+   **Keep** (el projecte mana).
+2. Importa l'àudio; amb Smart Tempo actiu, la regió s'adapta o el projecte
+   s'adapta segons el mode.
+3. Obri el **Smart Tempo Editor** (`Right-click` a la regió > `Tempo >
+   Show/Hide Smart Tempo Editor`).
+4. **Hint mode**: afig **downbeat hints**, **beat hints** i **time signature
+   hints** (o `D`/`T` durant el preview).
+5. `Apply Changes` per reanalitzar; els hints només actuen després d'una nova
+   anàlisi.
+6. Si cal, **Beat Marker mode** per moure/escalar marcadors; `Lock Range` per
+   protegir un tram verificat.
+7. `Edit > Apply Region Tempo to Project Tempo` per transferir el mapa al
+   projecte.
+8. Alternativa: **Beat Mapping track** amb `Beats from Region` o arrossegant
+   línies de compàs als transitoris.
+
+**On viu:** Tempo track + Signature track; l'anàlisi Smart Tempo es desa dins
+el fitxer d'àudio.
+**Export:** regió MIDI (`File > Export > Selection as MIDI File`); alguns DAWs
+requereixen obrir el SMF en un projecte nou.
+
+Fonts:
+- https://support.apple.com/en-us/102165
+- https://support.apple.com/guide/logicpro/choose-the-project-tempo-mode-lgcpca199cf6/mac
+- https://support.apple.com/guide/logicpro/work-in-the-smart-tempo-editor-lgcp2a428fed/mac
+- https://support.apple.com/guide/logicpro/improve-the-tempo-analysis-using-hints-lgcpb99c36d7/mac
+- https://support.apple.com/guide/logicpro/choose-the-smart-tempo-setting-lgcpb7abb9cc/mac
+- https://support.apple.com/guide/logicpro/smart-tempo-overview-lgcp9281e70c/mac
+- https://support.apple.com/guide/logicpro/correct-tempo-analysis-results-beat-markers-lgcp644481aa/mac
+- https://support.apple.com/guide/logicpro/automatic-beat-mapping-lgcp85d272f0/mac
+- https://support.apple.com/guide/logicpro/export-midi-regions-lgcp77376cad/mac
+- https://support.apple.com/guide/logicpro/standard-midi-files-lgcpdf6a3851/mac
+- https://www.soundonsound.com/techniques/logic-pro-using-smart-tempo
+- https://logicpro.skydocu.com/en/make-global-changes-to-a-project/work-with-beat-mapping/beat-mapping-overview/
+- https://logicpro.skydocu.com/en/make-global-changes-to-a-project/work-with-beat-mapping/automatic-beat-mapping/
+
+### 10.3 Melodyne 5 — Tempo Editor
+
+1. Importa l'àudio al **standalone**; Melodyne detecta tempo i compàs.
+2. Obri el **Tempo Editor**: `Options > Show Tempo Editor > Assign Tempo`.
+3. Comprova el compàs i que el «1» caiga a l'inici.
+4. **Assign Tempo** (graella a la música): mou la corba/graella, Wave Tool,
+   inserir/eliminar beats, regions de tempo; **les notes no es mouen**.
+5. **Edit Tempo** (música a la graella): dona forma a la corba; les notes
+   s'adapten.
+6. **Time Signature Editor**: canviar/inserir/moure compassos; compassos
+   compensatoris automàtics.
+7. Exporta `File > Export > Format: Tempo Map` (SMF sense notes) o `MIDI`.
+
+**On viu:** corba de tempo + tempo regions + Time Signature Editor.
+**Export:** `Tempo Map` (SMF només tempo) o `MIDI` (notes + tempo; també
+`.tempo.mid`).
+
+Fonts:
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_TempoDetectionIntro_2?env=standAlone
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_TempoEditorDefinition?env=standAlone
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_TempoEditorEditing_2?env=standAlone
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_TempoEditingSignature?env=standAlone
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_ExportMIDI_standalone?env=standAlone
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_WorkingWithARA?env=dawsWithAra
+- https://helpcenter.celemony.com/M5/doc/melodyneStudio5/en/M5tour_AudioAlgorithms?env=standAlone
+
+### 10.4 REAPER — tempo map manual o amb extensions
+
+1. Insereix l'àudio.
+2. `File > Project settings` (`Alt+Enter`): **Timebase for
+   items/envelopes/markers = Time** per mapar sense moure l'àudio.
+3. Fixa un tempo aproximat o fes una time selection d'1 compàs i
+   `Right-click > Create measure from time selection (detect tempo)`.
+4. Marca compassos/beats amb `M` o amb les accions SWS/BR.
+5. Converteix a tempo markers: `SWS/BR: Convert project markers to tempo
+   markers`, `Create measure from time selection` per tram, o **ReaWarp**
+   (`Analyze beats` → corregeix markers `RW` → `Tempo map`).
+6. Corregeix amb drag de markers, SWS warp grid o les accions de ReaWarp.
+7. Torna el timebase a **Beats** per treballar amb MIDI/graella musical.
+8. `File > Export project MIDI` amb **Embed tempo map**.
+
+**On viu:** tempo envelope + tempo/time-signature markers del master.
+**Export:** SMF amb tempo map; els canvis graduals es discretitzen a «square».
+
+Fonts:
+- https://dlx.reaper.fm/userguide/ReaperUserGuide781c.pdf
+- https://www.reaper.fm/userguide/ReaperUserGuide742l.pdf
+- http://dl.reaper.fm/userguide/ReaperUserGuide470C.pdf
+- https://www.reaper.fm/guides/REAPER%20Quick%20Start.pdf
+- https://www.soundonsound.com/techniques/tempo-mapping
+- https://web.archive.org/web/20240917120251/https://wiki.cockos.com/wiki/index.php/Tempo_mapping_with_SWS
+- https://web.archive.org/web/20240917132351/https://wiki.cockos.com/wiki/index.php/Warp_grid_with_SWS
+- https://web.archive.org/web/20240914065427/https://wiki.cockos.com/wiki/index.php/Tempo_manipulation_with_SWS
+- https://reaper.blog/2021/06/export-midi
+- https://midimusic.github.io/tech/midispec.html
+- https://github.com/gabrielschuck/reawarp
+- https://github.com/b451c/ReaBeat
+- https://b451c.github.io/ReaBeat/guide.html
+- https://github.com/reaper-oss/sws
+
+### 10.5 TempoSync (`temposync.site`)
+
+1. `Upload` MP3/WAV/FLAC/M4A/OGG (≤25 MB).
+2. Detecció automàtica de beats amb **MADMOM**.
+3. Preview: BPM, timestamps de cada beat, corba de tempo i metrònom.
+4. Ajust opcional del **tempo multiplier**.
+5. Export: **WAV click** (sol o amb música) i **MIDI tempo map**.
+6. Importa el MIDI al DAW (a REAPER, marca la casella d'importar el tempo map).
+
+**On viu:** al núvol; l'àudio s'esborra després.
+**Export:** MIDI tempo map + WAV click; **no** hi ha editor manual de beats ni
+projecte editable.
+
+Fonts:
+- https://www.temposync.site/
+- https://www.temposync.site/live-recording-tempo-map
+- https://www.temposync.site/tempo-mapping/reaper
+- https://github.com/CPJKU/madmom
+
+### 10.6 Music Charts Tools — Tempo Mapper
+
+1. Obri `https://cloneherocharts.vercel.app/tempo`.
+2. Tria un àudio (mp3/ogg/opus/wav/flac…) o un chart existent
+   (`.sng`/`.zip`/carpeta).
+3. La primera execució baixa **~515 MB** de models i necessita **WebGPU**.
+4. Pipeline: **BS-Roformer** separa bateria → **Beat This!** detecta
+   beats/downbeats → postprocés **KS-WARP/REACH** → editor.
+5. Reprodueix, comprova i **arrossega beat/bar lines** per corregir.
+6. Exporta **`.zip`/`.sng`** (chart + àudio + artwork). No exporta MIDI.
+
+**On viu:** dins el chart (editor al navegador).
+**Límit:** 4/4 amb drift sol funcionar; metre irregular/canvis a mà.
+
+Fonts:
+- https://cloneherocharts.vercel.app/tempo
+- https://cloneherocharts.vercel.app/chart
+- https://cloneherocharts.vercel.app/why
+- https://musiccharts.tools/chart
+- https://musiccharts.tools/storage
+- https://github.com/elicwhite/spotify-clonehero
+
+### 10.7 Repos de codi obert: llicències i camins clau
+
+| Repo | Llicència | Camins clau |
+|---|---|---|
+| `gabrielschuck/reawarp` | **GPL-3.0-or-later** | `reawarp.lua` (`used_beats`, ancoratge `N`, `shift half beat`, double/halve), `backend/reawarp_beat_this.py`, `tests/` |
+| `b451c/ReaBeat` | **MIT** | `src/BeatInterpolator.cpp`, `DownbeatCleaner.cpp`, `TimeSigDetector.cpp`, `TempoEstimator.cpp`, `OnsetRefinement.cpp`, `ReaperActions.cpp` |
+| `CPJKU/madmom` (codi) | **BSD-2-Clause** | `madmom/features/tempo.py`, `beats.py`, `downbeats.py`, `beats_hmm.py`, `audio/comb_filters.pyx`, `evaluation/beats.py` |
+| `CPJKU/madmom` (models) | **CC BY-NC-SA 4.0** | No bundlejar; pickles |
+| `CPJKU/beat_this` | **MIT** (codi i pesos publicats) | `beat_this/model/postprocessor.py`, `inference.py` |
+| `elicwhite/spotify-clonehero` | **Sense llicència** | `packages/core/src/tempo-map/` (`converter.ts`, `ks-warp.ts`, `tap-tempo.ts`, `meter-confidence.ts`, `swap-synctrack.ts`) |
+| `reaper-oss/sws` | **GPL** | Accions de tempo/warp grid (pendent d'analitzar) |
+
+> Els pesos de Beat This! figuren com a MIT al repo original, però ReaBeat
+> documenta el model com a CC BY-NC-SA 4.0. Cal verificar-ho abans d'incorporar
+> cap model.
+
+---
+
+## 11. Detall de les idees P2/P3
+
+### 11.1 Alineació global a atacs (ReaWarp)
+
+**Problema:** els detectors (QM, Beat This!, MADMOM) solen arribar 10–40 ms
+tard o aviat; el biaix és sistemàtic, no aleatori.
+
+**Algorisme (clean-room):**
+1. Calcula un perfil d'atac (`rise`) a partir de l'envolupant d'onsets.
+2. Per a cada beat, busca el pic d'atac més proper dins ±50 ms.
+3. Offset = mediana de tots els desfasaments (o mediana de 9 offsets locals).
+4. Aplica l'offset global; opcionalment, snap fi a ±12 ms si el pic supera
+   `0.8×` la mitjana local.
+5. Si el millor offset no supera `1.3×` la mitjana, deixa l'offset a 0.
+
+**On encaixa:** `app/tempo.py` (etapa prèvia a la segmentació). Ja tenim
+`_envolupant_onsets` i `refina_inici_atac`; falta aplicar-ho com a **offset
+global** abans de `beats_a_trams`.
+
+**Risc:** baix; és anàlisi/proposta.
+
+### 11.2 BPM «landed ms» (Music Charts)
+
+**Problema:** en moure un marker i quantitzar el BPM, el residu d'arrodoniment
+del tram anterior es propaga al següent si es calcula des de la ms demanada.
+
+**Algorisme:**
+```
+beats_before = (tick_cur - tick_prev) / resolution
+bpm_prev = quantitza(beats_before / ((ms_demanada - ms_prev) / 60000))
+ms_landed = ms_prev + beats_before / bpm_prev * 60000
+bpm_cur = (ms_next - ms_landed) / 60000 / beats_after
+```
+El punt clau és derivar el tram següent de `ms_landed`, no de `ms_demanada`.
+
+**On encaixa:** `app/mapa_tempo.py:569` (`quantitza_bpm`) i els camins
+d'edició de fronteres/BPM. Ja quantitzem el BPM; falta fer-ho en el moment de
+l'edició i usar la ms «landed».
+
+**Risc:** baix; evita acumulació d'error en edicions encadenades.
+
+### 11.3 Shift half beat (ReaWarp)
+
+**Problema:** el detector marca els contratemps com si foren temps; el tram
+sencer queda desplaçat mig beat.
+
+**Algorisme:**
+1. Mira les vores d'un tram (finestra ±3 beats) i detecta salts de 1,5 o 0,5
+   beats.
+2. Cost d'un salt `delta`:
+   `off(v) = |v - round(v)| + 0.1·(round(v)-1)`; `cost = off((t[x]-t[x-1]+delta)/P) + off((t[z+1]-t[z]-delta)/P)`.
+3. Accepta si el guany respecte de `delta=0` és `>= 0.25`.
+4. Mou cada beat del tram **mig interval local** (no un valor global).
+5. Si la separació resultant és `>= 1.75·P`, inserix els beats que falten.
+6. Conserva la numeració de compassos del segment més llarg dels tres
+   (abans, tram, després).
+
+**On encaixa:** anàlisi/proposta, amb una llista de beats. No dins del recalc
+manual.
+
+**Risc:** mitjà-alt; requereix evidència de beats fiable.
+
+### 11.4 Double/halve reversible (ReaWarp)
+
+**Problema:** canviar el tempo a meitat/doble és una operació freqüent, però
+destructiva si no es poden recuperar els beats descartats.
+
+**Algorisme:**
+- **Double:** conserva cada beat antic; entre dos beats, si hi ha un beat real
+  guardat a `alt` dins del 25–75% de l'interval, l'usa; si no, posa el punt
+  mig.
+- **Halve:** conserva els índexs en fase amb el downbeat (`(j-d)%2==0`) i
+  guarda els altres a `alt`.
+- No halvis si el gap de downbeats és senar en 3/4 (crearia compassos d'1,5
+  beats).
+- En warp, «double» de la graella equival a «halve» de la durada de la cançó.
+
+**On encaixa:** anàlisi/proposta; `alt` és una llista auxiliar de beats, no un
+camp del model.
+
+**Risc:** mitjà; cal una capa d'evidència per guardar `alt`.
+
+---
+
+## 12. Mapa d'implementació
+
+### 12.1 On encaixa cada peça al codi
+
+| Peça | Mòdul | Naturalesa |
+|---|---|---|
+| Segmentació adaptativa (greedy/PL_LSQ) | `app/tempo.py` (+ mòdul pur si cal) | numpy/stdlib; anàlisi |
+| Ancoratge `N` enter | `app/tempo.py` / `app/tempo_map.py` | stdlib |
+| Neteja/interpolació de beats | `app/tempo.py`, `app/beats.py` | numpy |
+| Confiança de compàs (`frac4` + HMM) | `app/beats.py` | numpy/stdlib |
+| Tap tempo per regressió | `app/tap_ui.py` | stdlib |
+| Comb filter ressonant | `app/tempo.py` | numpy |
+| Mètriques d'avaluació | `tests/` | stdlib |
+| Previsualització/aplicació unificada | `app/main.py`, `app/analisi_ui.py`, `app/marcadors_ui.py` | UI |
+| BPM «landed ms» | `app/mapa_tempo.py` | stdlib |
+| Alineació global a atacs | `app/tempo.py` | numpy |
+| Shift half beat / double-halve | anàlisi/proposta + llista de beats | numpy |
+
+**Regla d'or:** les idees basades en beats viuen al **camí d'anàlisi/proposta**
+o als **Talls QM**. Mai dins de `recalcula_tram` ni de l'Editor (§13.4). I
+qualsevol segmentació ha de passar per «beats → compassos sencers» abans
+d'entrar al model (`N` enter excepte l'últim).
+
+### 12.2 Ordre recomanat
+
+1. **P0.1 + P0.2 + P0.3** junts: segmentació adaptativa, ancoratge `N` i neteja
+   de beats. És el canvi amb més impacte i no toca el model.
+2. **P1.4** abans o alhora: mètriques objectives per validar la millora.
+3. **P0.4** després: unificar proposta/aplicació perquè el flux siga coherent.
+4. **P1.2 + P1.1**: TAP per regressió i confiança de compàs.
+5. **P1.3 + P1.5 + P2**: comb ressonant, alineació a atacs, chunking, landed ms,
+   shift half beat i double/halve.
+
+### 12.3 Tres lliçons de fons
+
+1. **Evidència vs model.** No cal convertir els beats en el model; cal millorar
+   l'evidència que alimenta les propostes. El model de trams amb `N` enter es
+   manté.
+2. **Proposta vs aplicació.** Una detecció ha de poder previsualitzar-se i
+   rebutjar-se. La Guia A–B ja ho fa; les altres dos vies automàtiques haurien
+   de convergir-hi.
+3. **Segmentació minimalista.** Pocs trams, fronteres en beat/compàs enter i
+   residu controlat és millor que blocs fixos o mediana local: menys deriva,
+   menys feina manual i millor export.
+
+---
+
+## 13. Estat del document
+
+- **Cobert:** flux de creació de cada programa, comparativa de models i
+  creació, com crea AUTO CHORDS el mapa, inventari de codi obert i llicències,
+  idees P0–P3, què no portar, contracte §13, conclusions, flux d'usuari
+  comparat, fonts i flux extern detallat, mapa d'implementació.
+- **Naturalesa:** document de recerca. No és contracte; mana el codi
+  (`app/`, `tests/`) i `docs/REGLES_DE_LA_APP.md`.
+- **Pendent si es vol aprofundir:** detall intern exhaustiu de cada repo
+  (mides d'estat, tots els paràmetres), SWS tempo actions i una prova pilot
+  aïllada de PL_LSQ/greedy fusion amb beats QM reals.

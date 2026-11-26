@@ -73,6 +73,14 @@ resolt els nou punts de `00PER FER/revisio gemini.md` amb commits locals:
 - cobertura inicial, metadades en enganxar tempo, avisos de normalització i
   export amb la unitat del tram 0.
 
+**Recerca 2026-11-26 — mapes de temps:** ampliat
+`docs/recerca/software per comparar.md` amb la comparativa de Song Master,
+Logic Smart Tempo, Melodyne, REAPER/ReaWarp, TempoSync i Music Charts Tools; la
+dissecció del codi obert (ReaWarp, ReaBeat, MADMOM, Beat This!) i les idees
+d'implementació P0–P3 (segmentació adaptativa beats→trams, ancoratge `N`,
+neteja de beats, confiança de compàs, TAP per regressió, etc.). Cap canvi de
+codi ni de comportament.
+
 **Estat verificat:** `make check` complet local (2026-11-26) amb **1.773
 tests** (1 omès), `pyflakes` net i tots els `docs-check` OK. Versió **0.9.4**,
 punt de recuperació; sense push.
