@@ -1135,18 +1135,26 @@ class TempoMixin:
                     "L'últim clip no pot moure la fi de la WAV.")
                 return False
             if mode == "fix":
+                compas_explicit = (
+                    bool(locks.get("compas"))
+                    or (int(num), int(den)) != (int(s[3]), int(s[4])))
+
                 def accio():
                     trams = list(self.tempo_trams or [])
                     tr = trams[idx]
                     if camp == "bpm":
                         nou = self._resol_fix_bpm(
-                            tr, bpm, idx=idx, num=num, den=den)
+                            tr, bpm, idx=idx,
+                            num=num if compas_explicit else None,
+                            den=den if compas_explicit else None)
                     elif camp == "compas":
                         nou = self._resol_fix_compas(
                             tr, num, den, idx=idx)
                     else:
-                        return bool(self.canvia_compassos_tram(
-                            idx, n_new=n, num=num, den=den))
+                        nou = self._resol_fix_n(
+                            tr, n, idx=idx,
+                            num=num if compas_explicit else None,
+                            den=den if compas_explicit else None)
                     trams[idx] = nou
                     return bool(self.aplica_tempo_trams(trams))
             elif camp == "bpm":
@@ -1156,10 +1164,7 @@ class TempoMixin:
                 accio = lambda: self._edita_compas_mobil(idx, num, den)
             else:
                 accio = lambda: self._edita_n_mobil(idx, n)
-            # `canvia_compassos_tram` ja obri/tanca el seu propi desfer.
-            amb_undo = not (mode == "fix" and camp == "n")
-            ok, avisos, canviat = _executa(
-                accio, locks, amb_undo=amb_undo)
+            ok, avisos, canviat = _executa(accio, locks)
             if ok:
                 aplicat["ok"] = True
                 _refresca()

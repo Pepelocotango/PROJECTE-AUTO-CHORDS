@@ -6910,11 +6910,74 @@ class TestAncoratgesFinestra(unittest.TestCase):
             vr._on_tempo_edit(1)
         self.assertEqual(vistos[0]._info["n_enter"], 12)
         self.assertEqual(vr.tempo_trams[1][:2], (10.0, 30.0))
-        self.assertEqual(vr.tempo_trams[1][3:], (3, 4))
-        self.assertAlmostEqual(vr.tempo_trams[1][2], 108.0, places=6)
+        # Sense compàs canviat, Fix N busca un compàs que conserve el BPM:
+        # 20 s amb N=12 a 90 BPM són 5/8, no 3/4 amb 108 BPM.
+        self.assertEqual(vr.tempo_trams[1][3:], (5, 8))
+        self.assertAlmostEqual(vr.tempo_trams[1][2], 90.0, places=6)
+        self.assertEqual(vr.tempo_trams[1].beat_unit, "corxera")
         self.assertEqual(vr.tempo_trams[2], trams[2])
         vr.undo()
         self.assertEqual([tuple(t) for t in vr.tempo_trams], trams)
+
+    def test_dialeg_n_fix_amb_compas_canviat_deriva_la_unitat(self):
+        vr = self.w.visor_ref
+        trams = [(0.0, 10.0, 120.0, 4, 4),
+                 (10.0, 30.0, 90.0, 4, 4),
+                 (30.0, 60.0, 120.0, 4, 4)]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+
+        class _Dlg(dialegs.DialegTramTempo):
+            def exec_(self):
+                self.sp_n.setValue(12)
+                self.ed_compas.setText("7/8")
+                self.b_aplica_n.click()
+                self.reject()
+                return QW.QDialog.Rejected
+
+        with patch.object(dialegs, "DialegTramTempo", _Dlg),                 patch.object(QW.QMessageBox, "warning"):
+            vr._on_tempo_edit(1)
+        tr = vr.tempo_trams[1]
+        self.assertEqual(tr.compassos, "7/8")
+        self.assertEqual(tr.n, 12)
+        self.assertAlmostEqual(float(tr.bpm), 126.0, places=6)
+        self.assertEqual(tr.beat_unit, "corxera")
+        self.assertEqual(tr[:2], (10.0, 30.0))
+
+    def test_dialeg_bpm_fix_sense_compas_canviat_adapta_el_compas(self):
+        vr = self.w.visor_ref
+        trams = [(0.0, 10.0, 120.0, 4, 4),
+                 (10.0, 30.0, 120.0, 4, 4),
+                 (30.0, 60.0, 120.0, 4, 4)]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+
+        class _Dlg(dialegs.DialegTramTempo):
+            def exec_(self):
+                self.sp_bpm.setValue(90.0)
+                self.b_aplica_bpm.click()
+                self.reject()
+                return QW.QDialog.Rejected
+
+        with patch.object(dialegs, "DialegTramTempo", _Dlg),                 patch.object(QW.QMessageBox, "warning"):
+            vr._on_tempo_edit(1)
+        tr = vr.tempo_trams[1]
+        self.assertEqual(tr.compassos, "3/4")
+        self.assertAlmostEqual(float(tr.bpm), 90.0, places=6)
+        self.assertEqual(tr.n, 10)
+        self.assertEqual(tr[:2], (10.0, 30.0))
+
+    def test_resol_fix_bpm_filtra_la_unitat_explicita(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        tr = mapa_tempo.TramMapa(
+            0.0, 16.8, 120.0, "normal", "6/8", "2+2+2", 9, "negra")
+        vr.tempo_trams = [tr, tr]
+        nou = vr._resol_fix_bpm(tr, 100.0, idx=0)
+        # 7/8 seria el candidat més pròxim, però no encaixa amb la unitat
+        # explícita negra; el filtre passa a 2/2 (bq 4) i conserva la unitat.
+        self.assertEqual(nou.compassos, "2/2")
+        self.assertAlmostEqual(float(nou.bpm), 100.0, places=6)
+        self.assertEqual(nou.n, 7)
+        self.assertEqual(nou.beat_unit, "negra")
 
     def test_dialeg_bpm_fix_usa_el_compas_del_camp(self):
         vr = self.w.visor_ref

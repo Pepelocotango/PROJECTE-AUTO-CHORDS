@@ -135,12 +135,14 @@ QCheckBox::indicator:disabled {{
             w.clicked.connect(lambda _=False, c=camp: self.campRequested.emit(c))
             lay_aplica.addWidget(w)
         self.b_aplica_bpm.setToolTip(
-            "Aplica el BPM exacte amb el compàs escrit; si no hi ha N enter, "
-            "es rebutja sense tocar res.")
+            "Aplica el BPM exacte. Si el compàs s'ha canviat o està "
+            "bloquejat, mana el compàs escrit; si no, busca un compàs que "
+            "done N enter.")
         self.b_aplica_compas.setToolTip(
             "Aplica el compàs escrit; N/BPM s'adapten segons el motor.")
         self.b_aplica_n.setToolTip(
-            "Aplica N i el compàs escrit; el BPM es recalcula si cal.")
+            "Aplica N. Si el compàs s'ha canviat o està bloquejat, mana el "
+            "compàs escrit; si no, busca un compàs que conserve el BPM.")
         lay_metric.addLayout(lay_aplica)
         self.ajuda = QLabel(
             "Els candaus protegeixen els camps; si una operació els canvia, "
@@ -281,8 +283,8 @@ QCheckBox::indicator:disabled {{
         sp_bpm.setValue(bpm_unit.de_quarter(self._bpm0, self._unit))
         sp_bpm.setToolTip(
             "BPM del clip en la unitat activa. «Aplica BPM» l'usa com a "
-            "objectiu exacte juntament amb el compàs del camp; si no dona "
-            "N enter, no s'aplica res.")
+            "objectiu exacte; el compàs del camp només mana si l'has canviat "
+            "o està bloquejat.")
         ed_compas = CampText(f"{self._num0}/{self._den0}")
         ed_compas.setPlaceholderText("4/4, 3/4, 2/4, 1/4…")
         ed_compas.setToolTip(

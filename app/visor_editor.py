@@ -200,12 +200,26 @@ class EditorMixin:
             for num in range(1, limits.NUM_MAX + 1):
                 yield num, den
 
+    def _candidat_unitat_ok(self, tr, num, den):
+        """True si el candidat `num/den` és compatible amb la unitat del tram.
+
+        Una unitat derivada sempre pot canviar a la derivada del compàs nou;
+        una unitat explícita només és vàlida si dividix el compàs candidat.
+        """
+        unit = self.unitat_de_tram(tr)
+        derivada = bpm_unit_mod.unitat_per_defecte(
+            int(tr.num), int(tr.den), getattr(tr, "agrupacio", "") or "")
+        if unit == derivada:
+            return True
+        return bpm_unit_mod.encaixa_en_compas(unit, int(num), int(den))
+
     def _resol_fix_bpm(self, tr, bpm, idx=None, num=None, den=None):
         """BPM exacte amb fronteres fixes: tria N enter i compàs.
 
         Si `num`/`den` arriben, eixe compàs és preferent i únic: si el BPM
         exacte no hi dona un N enter (excepte l'últim clip), es rebutja.
-        Sense compàs explícit es busca el compàs admissible més pròxim.
+        Sense compàs explícit es busca el compàs admissible més pròxim que
+        siga compatible amb la unitat del tram.
         """
         ini, fi = float(tr.ini), float(tr.fi)
         dt = fi - ini
@@ -259,6 +273,8 @@ class EditorMixin:
                 tempo_map.valida_tempo(float(bpm), num, den)
             except ValueError:
                 continue
+            if not self._candidat_unitat_ok(tr, num, den):
+                continue
             score = (0 if (num, den) == (num0, den0) else 1,
                      abs(n - n_actual), abs(bq - bq0), num, den)
             candidats.append((score, num, den, n, bq))
@@ -306,8 +322,13 @@ class EditorMixin:
             ini, fi, float(bpm), tr.tipus, f"{num}/{den}", agr,
             float(n), unit)
 
-    def _resol_fix_n(self, tr, n, idx=None):
-        """N exacte: busca compàs que conserve el BPM; si no, el recalcula."""
+    def _resol_fix_n(self, tr, n, idx=None, num=None, den=None):
+        """N exacte: busca compàs que conserve el BPM; si no, el recalcula.
+
+        Si `num`/`den` arriben, eixe compàs és objectiu explícit i el BPM es
+        deriva de N i la durada. Sense compàs explícit es busca un compàs que
+        conserve el BPM i siga compatible amb la unitat del tram.
+        """
         ini, fi = float(tr.ini), float(tr.fi)
         dt = fi - ini
         n = float(n)
@@ -318,7 +339,25 @@ class EditorMixin:
         if n <= 0:
             raise ValueError("N ha de ser positiu.")
         num0, den0 = int(tr.num), int(tr.den)
+        te_compas = num is not None and den is not None
         bpm = float(tr.bpm)
+        if te_compas:
+            num, den = int(num), int(den)
+            bq = float(num) * 4.0 / float(den)
+            if bq <= 0:
+                raise ValueError("El compàs triat no té durada.")
+            bpm = n * bq * 60.0 / dt
+            try:
+                bpm, num, den = tempo_map.valida_tempo(bpm, num, den)
+            except ValueError as e:
+                raise ValueError(str(e)) from e
+            agr = self._agr_en_canvi_compas(tr, num, den)
+            unit = self._unitat_en_canvi_compas(
+                tr, mapa_tempo.TramMapa(
+                    ini, fi, bpm, tr.tipus, f"{num}/{den}", agr, n,
+                    getattr(tr, "beat_unit", None)), None)
+            return mapa_tempo.TramMapa(
+                ini, fi, bpm, tr.tipus, f"{num}/{den}", agr, n, unit)
         if ultim and abs(n - round(n)) > 1e-3:
             # Cua fraccionària: no cal buscar compàs; BPM actual i N exacte.
             return mapa_tempo.TramMapa(
@@ -330,6 +369,8 @@ class EditorMixin:
         for num, den in self._compassos_possibles():
             bq = float(num) * 4.0 / float(den)
             if abs(bq - bq_objectiu) <= 1e-6:
+                if not self._candidat_unitat_ok(tr, num, den):
+                    continue
                 score = (0 if (num, den) == (num0, den0) else 1,
                          abs(num - num0), abs(den - den0))
                 candidats.append((score, num, den))
