@@ -7663,6 +7663,23 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertEqual([(t.ini, t.fi, t.n) for t in out],
                          [(0.0, 8.0, 4.0), (8.0, 16.0, 4.0)])
 
+    def test_tall_simple_qm_valida_el_nombre_de_beats(self):
+        """7 beats no poden convertir-se en 8 negres de 4/4 via via ràpida."""
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        tr = mapa_tempo.TramMapa(
+            0.0, 60.0, 120.0, "normal", "4/4", "", 30, "negra")
+        beats7 = [i * 0.5 for i in range(7)]
+        beats16 = [i * 0.5 for i in range(16)]
+        self.assertIsNone(vr._tall_simple_si_enter(8.0, [tr], beats7))
+        self.assertIsNone(vr._tall_qm_si_es_facil(8.0, [tr], beats7))
+        out7 = vr._tall_simple_si_enter(8.0, [tr], beats16)
+        outq = vr._tall_qm_si_es_facil(8.0, [tr], beats16)
+        self.assertIsNotNone(out7)
+        self.assertIsNotNone(outq)
+        self.assertEqual(out7[0].n, 4.0)
+        self.assertEqual(outq[0].n, 4.0)
+
     def test_tall_qm_simple_amb_beat_fora_de_graella_i_cua_fraccionaria(self):
         from app import mapa_tempo
         vr = self.w.visor_ref
@@ -7677,6 +7694,20 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertEqual(out[0].n, 4.0)
         self.assertAlmostEqual(
             out[1].n, (60.0 - 8.1) / (4 * 60.0 / out[0].bpm), 6)
+
+    def test_partir_per_la_meitat_cancelat_no_avisa_falsament(self):
+        """Cancel·lar el diàleg QM no ha de mostrar l'avís de «cap combinació»."""
+        from app import mapa_tempo
+        from unittest.mock import patch
+        vr = self.w.visor_ref
+        vr.tempo_trams = [mapa_tempo.TramMapa(
+            0.0, 60.0, 120.0, "normal", "4/4", "", 30, "negra")]
+        vr._tall_qm_cancelat = True
+        with patch.object(vr, "_beats_per_validacio", return_value=[1.0]), \
+                patch.object(vr, "_parteix_tempo_nou", return_value=None), \
+                patch.object(vr, "avis_editor") as avis:
+            self.assertFalse(vr._parteix_tram_per_la_meitat(0))
+        avis.assert_not_called()
 
     def test_tall_qm_dreta_ultima_fraccionaria_encara_que_esquerra_no_enter(self):
         from app import mapa_tempo

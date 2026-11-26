@@ -5,6 +5,14 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Talls QM: les vies ràpides validen els beats (2026-11-26)
+- `_tall_simple_si_enter` i `_tall_qm_si_es_facil` comproven el nombre de
+  beats QM per cada costat abans d’acceptar el tall.
+- Si no quadra amb el `bq` proposat, cauen al motor `tall_qm` (restricció
+  forta de §13.5).
+- «Partir per la meitat» ja no mostra un avís fals quan es cancel·la el
+  diàleg QM.
+
 ### Corregit — Candaus del diàleg globals i BPM+N (2026-11-26)
 - El diàleg permet activar BPM i N alhora, com qualsevol parella de §13.10.
 - Els candaus temporals del diàleg protegeixen tot el mapa, també el veí

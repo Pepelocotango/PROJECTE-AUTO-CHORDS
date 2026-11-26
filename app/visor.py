@@ -4232,6 +4232,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         if self._beats_per_validacio():
             nous = self._parteix_tempo_nou(t, trams=trams)
             if nous is None:
+                if getattr(self, "_tall_qm_cancelat", False):
+                    return False
                 self.avis_editor(
                     "Partir tempo: no hi ha cap combinació QM aplicable.")
                 return False

@@ -104,11 +104,40 @@ class MarcadorsMixin:
             self.ves_a(pos)
             self.play_stop()
 
-    def _tall_simple_si_enter(self, t, trams):
+    def _tall_rapid_te_beats(self, clips, beats):
+        """True si el `bq` dels clips ràpids coincidix amb els beats QM.
+
+        Amb Snap Beats QM, el nombre de beats per costat és una restricció
+        forta (§13.5). Si un costat té beats, el seu `bq` ha de coincidir amb
+        `n_beats * factor`; si no, la via ràpida no és vàlida.
+        """
+        beats = [float(b) for b in (beats or ())]
+        if not beats:
+            return True
+        from . import tall_qm
+        for tr in clips or ():
+            ini, fi = float(tr.ini), float(tr.fi)
+            n_beats = tall_qm._compta_beats(beats, ini, fi)
+            # Un sol beat no definix la durada del costat; no es pot usar com
+            # a restricció forta sense inventar un compàs d'un sol pols.
+            if n_beats < 2:
+                continue
+            n = getattr(tr, "n", None)
+            if n is None:
+                n = tempo_map.compassos_del_clip(tr)
+            bq = float(n) * float(tr.num) * 4.0 / float(tr.den)
+            factor = float(self.beat_factor(self.unitat_de_tram(tr)))
+            if abs(bq - float(n_beats) * factor) > 1e-6:
+                return False
+        return True
+
+    def _tall_simple_si_enter(self, t, trams, beats=None):
         """Partició òbvia: el tall cau en línia de compàs del clip actual.
 
         Conserva BPM/compàs i deixa els dos costats amb `N` enter. Estalvia el
-        diàleg QM quan no hi ha res a decidir (el cas normal de «+»).
+        diàleg QM quan no hi ha res a decidir (el cas normal de «+»). Amb
+        beats QM només s'accepta si el nombre de beats de cada costat coincidix
+        amb el `bq` resultant.
         """
         t = float(t)
         for i, tr in enumerate(trams):
@@ -135,6 +164,8 @@ class MarcadorsMixin:
                 t, fi, bpm, getattr(tr, "tipus", "normal"),
                 f"{num}/{den}", getattr(tr, "agrupacio", ""),
                 int(round(nr)), getattr(tr, "beat_unit", None))
+            if not self._tall_rapid_te_beats([esq, dreta], beats):
+                return None
             self.log(
                 f"tall simple: {t:.3f}s · {num}/{den} · "
                 f"{int(round(nl))}+{int(round(nr))} compassos")
@@ -184,6 +215,8 @@ class MarcadorsMixin:
                 f"{num}/{den}", getattr(tr, "agrupacio", ""),
                 (float(nr_esq) if ultim else float(round(nr_esq))),
                 getattr(tr, "beat_unit", None))
+            if not self._tall_rapid_te_beats([esq, dreta], beats):
+                return None
             self.log(
                 f"tall QM simple: {t:.3f}s · {num}/{den} · "
                 f"{int(round(nl))}+{'cua ' + format(nr, '.3f') if ultim else int(round(nr))}")
@@ -204,7 +237,7 @@ class MarcadorsMixin:
         beats = list(self._beats_per_validacio() or ())
         self._tall_qm_cancelat = False
         if beats:
-            rapid = self._tall_simple_si_enter(t, trams)
+            rapid = self._tall_simple_si_enter(t, trams, beats)
             if rapid is None:
                 rapid = self._tall_qm_si_es_facil(t, trams, beats)
             if rapid is not None:
