@@ -2906,6 +2906,23 @@ class TestCoberturaRare(_cobertura_rare___Base):
         self.assertAlmostEqual(float(v.acords[0][0]), 0.0, places=6)
         v.close()
 
+    def test_undo_despres_de_moure_el_primer_acord_conserva_la_N(self):
+        """La normalització de cobertura ha d'entrar en l'estat d'undo."""
+        v = self._visor([(0.0, "C"), (2.0, "G")])
+        v._ed_kind, v._ed_idx = "chord", 0
+        v.ed_nom.setText("C")
+        v.ed_ini.setText("1.00")
+        v.ed_cb.setText("")
+        v._aplica_editor()
+        self.assertEqual(v.acords[0][2][0], "N")
+        # Segona edició: l'undo ha de tornar a un estat AMB la «N» a 0.
+        v.ed_ini.setText("1.50")
+        v._aplica_editor()
+        v.undo()
+        self.assertEqual(v.acords[0][2][0], "N")
+        self.assertAlmostEqual(float(v.acords[0][0]), 0.0, places=6)
+        v.close()
+
     def test_no_es_pot_deixar_sense_cobertura(self):
         """La cobertura #4 impedeix quedar-se sense clips: sempre torna la «N»."""
         v = self._visor([(0.0, "C"), (2.0, "G")])

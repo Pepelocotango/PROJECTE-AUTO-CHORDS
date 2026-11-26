@@ -926,6 +926,10 @@ class EditorMixin:
                                     (nom,) + tuple(_a[2][1:]))
             try:
                 self.acords = self._normalitza_acords(nova)
+                # La capçalera «N» ha de formar part de l'estat que es
+                # consolida en l'undo; si es normalitza després del commit,
+                # desfer una segona edició restaura un buit a [0, ini).
+                self._normalitza_cobertura()
             except ValueError as e:
                 self.avis_editor(f"canvi invalid ({e})")
                 return

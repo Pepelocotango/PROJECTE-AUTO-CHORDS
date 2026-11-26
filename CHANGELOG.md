@@ -5,6 +5,11 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Undo en editar l’inici de l’acord 0 (2026-11-26)
+- `_aplica_editor()` normalitza la cobertura abans de `_undo_commit()`.
+- La capçalera «N» a `0.0` ja forma part de l’estat d’undo; una segona
+  edició i Ctrl+Z no restauren un forat inicial.
+
 ### Corregit — Graella visual i snap en mapes constants asimètrics (2026-11-26)
 - `grid_plan` i `grid_positions` fan servir el mapa també quan és constant
   (5/8, 7/8, 6/8…), no només quan és variable.
