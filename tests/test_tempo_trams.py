@@ -305,6 +305,23 @@ class RecalculaTramCTests(unittest.TestCase):
     """El veí dret de `recalcula_tram_c` seguix la referència esquerra."""
 
     def test_vei_dret_s_ancora_a_la_referencia(self):
+        # El veí que es recalcula és interior; l'últim clip queda intacte.
+        trams = [
+            (0.0, 10.0, 100.0, 4, 4),
+            (10.0, 20.0, 90.0, 3, 4),
+            (20.0, 40.0, 120.0, 5, 4),
+            (40.0, 48.0, 120.0, 4, 4),
+        ]
+        out = mapa_tempo.recalcula_tram_c(
+            trams, 1, 48.0, n=4, bpm=90.0, num=3, den=4,
+            camp="n", permet_ultim_fraccionari=True,
+            ref_base=(100.0, 4, 4))
+        dret = out[2]
+        self.assertEqual((dret.num, dret.den), (4, 4))
+        self.assertAlmostEqual(float(dret.bpm), 9 * 4 * 60.0 / 22.0,
+                               places=6)
+
+    def test_ultim_vei_enter_pot_quedar_fraccionari_sense_canviar_bpm(self):
         trams = [
             (0.0, 10.0, 100.0, 4, 4),
             (10.0, 20.0, 90.0, 3, 4),
@@ -314,10 +331,27 @@ class RecalculaTramCTests(unittest.TestCase):
             trams, 1, 40.0, n=4, bpm=90.0, num=3, den=4,
             camp="n", permet_ultim_fraccionari=True,
             ref_base=(100.0, 4, 4))
+        ultim = out[2]
+        self.assertEqual((ultim.num, ultim.den), (5, 4))
+        self.assertAlmostEqual(float(ultim.bpm), 120.0, places=6)
+        self.assertAlmostEqual(float(ultim.n), 22.0 * 120.0 / (5 * 60.0),
+                               places=6)
+
+    def test_vei_interior_adapta_la_unitat_si_li_canvia_el_compas(self):
+        trams = [
+            mapa_tempo.TramMapa(0.0, 10.0, 100.0, "normal", "4/4"),
+            mapa_tempo.TramMapa(10.0, 20.0, 90.0, "normal", "3/4"),
+            mapa_tempo.TramMapa(20.0, 40.0, 120.0, "normal", "6/8", "",
+                                8.0, "negra_punt"),
+            mapa_tempo.TramMapa(40.0, 48.0, 120.0, "normal", "4/4"),
+        ]
+        out = mapa_tempo.recalcula_tram_c(
+            trams, 1, 48.0, n=4, bpm=90.0, num=3, den=4,
+            camp="n", permet_ultim_fraccionari=True,
+            ref_base=(100.0, 4, 4))
         dret = out[2]
         self.assertEqual((dret.num, dret.den), (4, 4))
-        self.assertAlmostEqual(float(dret.bpm), 9 * 4 * 60.0 / 22.0,
-                               places=6)
+        self.assertEqual(dret.beat_unit, "negra")
 
     def test_ultim_vei_fraccionari_no_canvia_bpm(self):
         trams = [

@@ -272,50 +272,46 @@ def mescla_metronom(mono_bytes, sr, t_inici, bpm, bpb,
 
     # ── Amb `pols`, el clic és la unitat de cada tram (no una unitat global).
     # És el pols que percep el músic: 6/8 → 2 clics, 9/8 → 3, 12/8 → 4.
-    # Recorrem la graella fina (1/32) per trobar els inicis de beat reals i
-    # comprovem si el beat és múltiple de la unitat del tram.
+    # Cada compàs s'ancora al seu inici i avança amb el factor EXACTE de la
+    # unitat. Així les figures amb punt (negra_punt, corxera_punt…) també
+    # cliquen bé, encara que el seu factor no siga un enter de beats.
     if click_unit == "pols" and mapa is not None:
-        # `TempoMap.pos()` treballa a 1/32 de nota (0,125 negres): esta és la
-        # graella mínima comuna per a denominadors 4/8/16.
-        pas_q = 0.125
-        q = float(mapa.quarters(float(t_inici)))
-        q = float(np.floor(q / pas_q) * pas_q - pas_q)
-        while True:
-            t_abs = float(mapa.t_de_quarters(q))
-            t_b = t_abs - float(t_inici)
-            if t_b >= dur:
-                break
-            if t_b >= 0.0:
-                _c, b, s = mapa.pos(t_abs)
-                num_m, den_m = mapa.signatura(t_abs)
-                agr_m = mapa.agrupacio(t_abs)
-                unit_m = mapa.unitat(t_abs)
-                if not bpm_unit.encaixa_en_compas(unit_m, num_m, den_m):
-                    unit_m = bpm_unit.unitat_per_defecte(
-                        num_m, den_m, agr_m)
-                beat_q = _beat_quarters(den_m)
-                rel = bpm_unit.factor(unit_m) / beat_q
-                clica_pos = False
-                if rel >= 1.0:
-                    pas_beats = int(round(rel))
-                    clica_pos = (s == 1 and pas_beats >= 1
-                                 and abs(rel - pas_beats) <= 1e-9
-                                 and (max(1, int(b)) - 1) % pas_beats == 0)
-                else:
-                    # La unitat és més curta que el beat (corxera en 4/4…):
-                    # 8 subdivisions per beat → cada `8·rel` subdivisions.
-                    pas_sub = int(round(8.0 * rel))
-                    clica_pos = (pas_sub >= 1
-                                 and abs(8.0 * rel - pas_sub) <= 1e-9
-                                 and (int(s) - 1) % pas_sub == 0)
-                if clica_pos:
+        bars = mapa.compassos()
+        q_start = float(mapa.quarters(float(t_inici)))
+        final_q = float(mapa.quarters(float(mapa.trams[-1].fi)))
+        for k, (q_bar, _t_bar, num_b, den_b) in enumerate(bars):
+            q_next = (bars[k + 1][0] if k + 1 < len(bars)
+                      else final_q)
+            if q_next <= q_bar + 1e-9 or q_next <= q_start - 1e-9:
+                continue
+            t_bar = float(mapa.t_de_quarters(q_bar))
+            unit_m = mapa.unitat(t_bar)
+            agr_m = mapa.agrupacio(t_bar)
+            if not bpm_unit.encaixa_en_compas(unit_m, num_b, den_b):
+                unit_m = bpm_unit.unitat_per_defecte(
+                    num_b, den_b, agr_m)
+            paso = float(bpm_unit.factor(unit_m))
+            if paso <= 0.0:
+                continue
+            # Comença en el pols anterior al cursor (per si la rodanxa
+            # arranca a mitjan compàs), però sense recórrer compassos sencers
+            # que ja han passat.
+            n = max(0, int(np.floor((q_start - q_bar) / paso)) - 1)
+            q = float(q_bar) + n * paso
+            while q < q_next - 1e-9:
+                t_abs = float(mapa.t_de_quarters(q))
+                t_b = t_abs - float(t_inici)
+                if t_b >= dur:
+                    break
+                if t_b >= 0.0:
+                    _c, b, s = mapa.pos(t_abs)
                     b = max(1, int(b))
-                    es_bar = (b == 1 and s == 1)
-                    es_grup = _accent_grup(b, num_m, den_m, agr_m)
+                    es_bar = abs(q - float(q_bar)) <= 1e-9
+                    es_grup = _accent_grup(b, num_b, den_b, agr_m)
                     clica, accent = _decideix(es_bar, es_grup, True)
                     if clica:
                         _posa(t_b, accent)
-            q += pas_q
+                q += paso
         np.clip(buf, -32768.0, 32767.0, out=buf)
         return buf.astype(np.int16).tobytes()
 

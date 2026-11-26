@@ -6859,7 +6859,10 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertEqual(vr.tempo_trams[1][2], 84.0)
         self.assertAlmostEqual(vr.tempo_trams[1][1], 35.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][0], 35.0, places=6)
-        self.assertAlmostEqual(vr.tempo_trams[2][2], 115.2, places=6)
+        # L'últim conserva BPM/compàs i queda amb N fraccionari.
+        self.assertAlmostEqual(vr.tempo_trams[2][2], 120.0, places=6)
+        self.assertEqual(vr.tempo_trams[2][3:], (4, 4))
+        self.assertAlmostEqual(vr.tempo_trams[2].n, 25.0 / 2.0, places=6)
 
     def test_edicio_manual_mou_com_a_màxim_una_frontera(self):
         """Editar N mou només la frontera compartida seleccionat/veí dret."""
@@ -7649,6 +7652,23 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertAlmostEqual(float(tr.n), round(float(tr.n)), 0)
         self.assertNotAlmostEqual(float(tr.n), round(float(tr.n)), 2)
 
+    def test_tap_mobil_conserva_la_cua_fraccionaria_del_vei(self):
+        """El TAP mòbil no ha de convertir en enter el N de l'últim veí."""
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        vr.tempo_trams = [
+            mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4", "", 5.0,
+                                "negra"),
+            mapa_tempo.TramMapa(10.0, 20.0, 120.0, "normal", "4/4", "", 5.0,
+                                "negra"),
+            mapa_tempo.TramMapa(20.0, 60.0, 130.0, "normal", "4/4", "",
+                                40.0 / (4 * 60.0 / 130.0), "negra"),
+        ]
+        self.assertTrue(vr.edita_tempo_tap_mobil(1, 100.0))
+        ultim = vr.tempo_trams[-1]
+        self.assertAlmostEqual(float(ultim.bpm), 130.0, places=6)
+        self.assertFalse(float(ultim.n).is_integer())
+
     def test_tall_simple_amb_qm_no_obre_dialeg_si_el_tall_es_de_compas(self):
         from app import mapa_tempo
         vr = self.w.visor_ref
@@ -7875,7 +7895,10 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertTrue(vr.edita_tempo_objectiu(0, 100.0, 4, 4))
         self.assertAlmostEqual(vr.tempo_trams[0][1], 2.4, places=6)
         self.assertAlmostEqual(vr.tempo_trams[1][0], 2.4, places=6)
-        self.assertAlmostEqual(vr.tempo_trams[1][2], 120.833333, places=5)
+        # L'últim conserva el BPM i el compàs; només canvia N.
+        self.assertAlmostEqual(vr.tempo_trams[1][2], 120.0, places=5)
+        self.assertEqual(vr.tempo_trams[1][3:], (4, 4))
+        self.assertAlmostEqual(vr.tempo_trams[1].n, 57.6 / 2.0, places=6)
         # Últim tram: BPM exacte, N derivat amb final fix.
         vr.aplica_tempo_trams(trams)
         self.assertTrue(vr.edita_tempo_objectiu(1, 100.0, 4, 4))

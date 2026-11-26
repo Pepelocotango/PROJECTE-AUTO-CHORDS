@@ -452,7 +452,8 @@ class TempoMixin:
                 nous = mapa_tempo.recalcula_tram_c(
                     trams, idx, self._durada_wav(), n=n,
                     bpm=float(bpm), num=num, den=den, camp="n",
-                    permet_ultim_fraccionari=False, ref_base=self.referencia_tempo_base(idx))
+                    permet_ultim_fraccionari=True,
+                    ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"TAP mòbil: {e}")
             return False

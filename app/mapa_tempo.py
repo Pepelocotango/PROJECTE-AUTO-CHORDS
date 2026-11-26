@@ -227,6 +227,29 @@ def a_tuples(trams):
     return [tuple(t) for t in trams]
 
 
+def _unitat_en_nou_compas(tr, num, den, agrupacio=""):
+    """Adapta/valida la unitat d'un tram que canvia de compàs.
+
+    Una unitat derivada passa a la derivada del compàs nou; una unitat
+    explícita només es conserva si encaixa. Si no encaixa, l'operació s'ha de
+    rebutjar: no es pot deixar un compàs amb una unitat incompatible.
+    """
+    unit = getattr(tr, "beat_unit", None)
+    if not unit:
+        unit = bpm_unit.unitat_per_defecte(
+            int(tr.num), int(tr.den), getattr(tr, "agrupacio", "") or "")
+    derivada = bpm_unit.unitat_per_defecte(
+        int(tr.num), int(tr.den), getattr(tr, "agrupacio", "") or "")
+    if unit == derivada:
+        return bpm_unit.unitat_per_defecte(int(num), int(den), agrupacio or "")
+    if not bpm_unit.encaixa_en_compas(unit, int(num), int(den)):
+        sugg = bpm_unit.unitat_per_defecte(int(num), int(den), agrupacio or "")
+        raise ValueError(
+            f"la unitat {unit} no encaixa amb {int(num)}/{int(den)}; "
+            f"suggerida {sugg}")
+    return unit
+
+
 def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
                      num=None, den=None, camp="bpm",
                      permet_ultim_fraccionari=False, ref_base=None):
@@ -324,16 +347,13 @@ def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
                      seg.num, seg.den))
         if n_seg <= 0:
             raise ValueError("El tram següent no té cap compàs")
-        n_seg_fracc = abs(n_seg - round(n_seg)) > tempo_map.TOL
         n_seg = float(max(1, tempo_map._enter_mes_proper(n_seg)))
         dur_seg = float(seg.fi) - fi_final
         if dur_seg <= tempo_map.TOL:
             raise ValueError("El veí de la dreta quedaria sense durada")
-        # L'últim veí pot conservar BPM/compàs i N fraccionari (§13.4).
-        # Només si ja era fraccionari; si era enter, continua ancorat a la
-        # referència com qualsevol veí.
-        if (permet_ultim_fraccionari and i + 1 == len(net) - 1
-                and n_seg_fracc):
+        # L'últim veí conserva BPM/compàs i pot quedar amb N fraccionari
+        # (§13.4), tant si ja era fraccionari com si abans era enter.
+        if permet_ultim_fraccionari and i + 1 == len(net) - 1:
             bq_seg = float(seg.num) * 4.0 / float(seg.den)
             n_seg = float(dur_seg) * float(seg.bpm) / (bq_seg * 60.0)
             out[i + 1] = TramMapa(
@@ -356,17 +376,20 @@ def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
                            if (num_seg, den_seg) ==
                            (int(seg.num), int(seg.den)) else "")
                 compas_seg = f"{num_seg}/{den_seg}"
+                unit_seg = _unitat_en_nou_compas(
+                    seg, num_seg, den_seg, agr_seg)
             else:
                 bq_seg = float(seg.num) * 4.0 / float(seg.den)
                 bpm_seg = float(n_seg) * bq_seg * 60.0 / dur_seg
                 num_seg, den_seg = int(seg.num), int(seg.den)
                 agr_seg, compas_seg = seg.agrupacio, seg.compassos
+                unit_seg = seg.beat_unit
             if not (limits.BPM_MIN <= bpm_seg <= limits.BPM_MAX):
                 raise ValueError(
                     "El veí de la dreta quedaria fora de la banda de BPM")
             out[i + 1] = TramMapa(
                 fi_final, float(seg.fi), bpm_seg, seg.tipus, compas_seg,
-                agr_seg, n_seg, seg.beat_unit)
+                agr_seg, n_seg, unit_seg)
     return out
 
 

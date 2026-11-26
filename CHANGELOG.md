@@ -5,6 +5,19 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Metrònom amb figures de punt (2026-11-26)
+- `click_unit="pols"` genera els clics amb el factor exacte de la unitat de
+  cada tram; `negra_punt` i `corxera_punt` ja no queden muts ni fan patrons
+  irregulars.
+
+### Canviat — CSV amb qualsevol línia malmesa es rebutja (2026-11-26)
+- `llegeix_acords()` i `llegeix_abc()` ja no descarten files malmeses: una
+  línia no numèrica, amb columnes insuficients o una capçalera invàlida fan
+  fallar l’obertura del projecte amb un error clar.
+- El fitxer no es modifica i la Finestra mostra l’error en lloc d’obrir un
+  model retallat.
+- Actualitzades la regla #1 i §13.4.
+
 ### Corregit — Export directe del visor amb la unitat del tram 0 (2026-11-26)
 - `Visor.exporta()` ja no usa la unitat del clip seleccionat: passa
   `unitat_tram0()` a la guia, el manifest i `exporta_total()`.
@@ -53,8 +66,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ### Corregit — Veí dret ancorat a la referència esquerra (2026-11-26)
 - `recalcula_tram_c()` usa `ref_base` per al veí dret, com §13.5.
-- Si el veí dret és l’últim clip i ja tenia `N` fraccionari, conserva BPM,
-  compàs i unitat en lloc de forçar un enter.
+- Si el veí dret és l’últim clip, conserva BPM i compàs encara que abans
+  tinguera `N` enter; pot quedar amb `N` fraccionari, com §13.4.
+- El TAP mòbil també conserva eixa cua fraccionària.
+- Quan el veí dret canvia de compàs, la seua `beat_unit` es deriva o es
+  valida; no es copia una unitat incompatible.
+- L’Editor multi-camp aplica la mateixa regla a l’últim clip.
 - Actualitzats els tests de recalcul i la redacció de §13.4 del metrònom.
 
 ### Corregit — Cobertura, enganxat de tempo i exportació (2026-11-25)

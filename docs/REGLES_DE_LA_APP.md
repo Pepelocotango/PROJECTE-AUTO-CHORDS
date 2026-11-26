@@ -27,7 +27,9 @@ No n'hi ha prou d'aplicar les regles «en carregar i en exportar»: s'apliquen
 ### 1. Ordre estricte dels clips
 Acords, seccions i trams de BPM/compàs estan **ordenats per inici**, sense
 solapaments ni inversions. L'estat invàlid no el pot produir l'app; si entra de
-fora (CSV a mà, projecte vell, desfer), es **repara i s'avisa** (mai en silenci).
+fora (CSV a mà, projecte vell, desfer), es **rebutja amb error clar i sense
+tocar el fitxer** (mai en silenci). Un CSV del model amb **qualsevol** línia
+malmesa rebutja el fitxer/projecte sencer; no se'n descarta cap fila.
 
 ### 2. Contigüitat
 Cada clip comença exactament on acaba l'anterior (`prev.fi == curr.ini`) a les
@@ -213,8 +215,9 @@ compassos sencers. El model és permissiu:
   els diàlegs**. Només s'usen als **Talls QM** (`+`, `Fin`, Afegeix/Parteix
   aquí, Partir per la meitat i A–B) quan **Snap Beats QM** està actiu **i hi ha
   beats detectats**; sense beats, estos talls usen la graella del mapa.
-- Entrada invàlida: es rebutja amb avís i sense mutació parcial. CSV extern
-  invàlid: es repara i s'informa (incloent-hi l'ajust de `N`/BPM).
+- Entrada invàlida: es rebutja amb avís i sense mutació parcial. Un CSV del
+  projecte amb qualsevol línia malmesa es rebutja sencer amb error clar; no es
+  repara ni s'ignoren files.
 
 ### 13.5 Ajust de BPM i compàs: recalcul guiat pel veí esquerre
 La referència és sempre el **clip immediatament a l'esquerra** del clip

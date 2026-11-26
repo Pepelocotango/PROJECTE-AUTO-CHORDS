@@ -826,27 +826,51 @@ class EditorMixin:
                     self.avis_editor(
                         "Tempo: el veí de la dreta quedaria sense durada.")
                     return
-                bpm_vei, num_vei, den_vei = self.referencia_tempo_base(i)
-                recalc = tempo_recalc.recalculca_vei_ref(
-                    dur_vei, bpm_vei, num_vei, den_vei)
-                if recalc is None:
-                    self.avis_editor(
-                        "Tempo: el veí de la dreta no cap amb cap combinació "
-                        "vàlida a partir del veí esquerre.")
-                    return
                 nous = list(mapa)
                 nous[i] = mapa_tempo.TramMapa(
                     float(tr.ini), fi_sel, float(bpm), tr.tipus,
                     f"{int(num)}/{int(den)}", agr, float(n_val),
                     unit_nova)
-                agr_vei = (
-                    vei.agrupacio
-                    if (int(recalc["num"]), int(recalc["den"]))
-                    == (int(vei.num), int(vei.den)) else "")
+                if i + 1 == len(trams) - 1:
+                    # L'últim clip conserva BPM/compàs i pot quedar amb N
+                    # fraccionari; només Ajusta final WAV el força enter.
+                    bq_vei = tempo_map._bar_quarters(
+                        int(vei.num), int(vei.den))
+                    n_vei = (float(dur_vei) * float(vei.bpm)
+                             / (bq_vei * 60.0))
+                    bpm_vei = float(vei.bpm)
+                    num_vei, den_vei = int(vei.num), int(vei.den)
+                    agr_vei = vei.agrupacio
+                    unit_vei = vei.beat_unit
+                else:
+                    bpm_ref, num_ref, den_ref = self.referencia_tempo_base(i)
+                    recalc = tempo_recalc.recalculca_vei_ref(
+                        dur_vei, bpm_ref, num_ref, den_ref)
+                    if recalc is None:
+                        self.avis_editor(
+                            "Tempo: el veí de la dreta no cap amb cap "
+                            "combinació vàlida a partir del veí esquerre.")
+                        return
+                    bpm_vei = float(recalc["bpm"])
+                    num_vei = int(recalc["num"])
+                    den_vei = int(recalc["den"])
+                    n_vei = float(recalc["n"])
+                    agr_vei = (
+                        vei.agrupacio
+                        if (num_vei, den_vei) ==
+                        (int(vei.num), int(vei.den)) else "")
+                    try:
+                        unit_vei = self._unitat_en_canvi_compas(
+                            vei, mapa_tempo.TramMapa(
+                                fi_sel, float(vei.fi), bpm_vei, vei.tipus,
+                                f"{num_vei}/{den_vei}", agr_vei, n_vei,
+                                vei.beat_unit), None)
+                    except ValueError as e:
+                        self.avis_editor(f"Tempo: {e}")
+                        return
                 nous[i + 1] = mapa_tempo.TramMapa(
-                    fi_sel, float(vei.fi), float(recalc["bpm"]), vei.tipus,
-                    f"{int(recalc['num'])}/{int(recalc['den'])}",
-                    agr_vei, float(recalc["n"]), vei.beat_unit)
+                    fi_sel, float(vei.fi), bpm_vei, vei.tipus,
+                    f"{num_vei}/{den_vei}", agr_vei, n_vei, unit_vei)
                 mapa = nous
             if canvi_agr:
                 mapa = list(mapa)

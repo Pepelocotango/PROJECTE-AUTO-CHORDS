@@ -3,7 +3,7 @@
 Extret de `app/visor.py`: càrrega del PCM, clips d'acords i estructura ABC.
 """
 import csv
-import logging
+import os
 import wave
 
 import numpy as np
@@ -44,48 +44,64 @@ def nom_acord(it):
     return it[1]
 
 
+def _error_csv(ruta, linia, motiu):
+    """Error clar i sense mutacions per a un CSV del model malmès."""
+    return ValueError(
+        f"{os.path.basename(ruta)}: línia {linia} malmesa ({motiu}). "
+        "El projecte no es carrega i el fitxer no s'ha modificat.")
+
+
 def llegeix_acords(ruta):
     # Model d'acords com a CLIPS `inici,fi,acord` (S3+S4). El `fi` de la columna
     # 2 és el de la cadena de fronteres (es re-deriva a la normalització); el
     # `payload` duu (nom, tsrc).
+    #
+    # Política ESTRICTA: cap línia malmesa no es descarta. Si n'hi ha una,
+    # es rebutja el fitxer/projecte sencer amb un error clar.
     items = []
     with open(ruta, encoding="utf-8") as f:
-        for fila in csv.reader(f):
-            if len(fila) < 3 or fila[0].startswith("posici") \
-                    or fila[0].startswith("inici"):
+        for n, fila in enumerate(csv.reader(f), 1):
+            if not fila:
+                raise _error_csv(ruta, n, "línia buida")
+            if fila[0].startswith(("posici", "inici")):
                 continue
+            if len(fila) < 3:
+                raise _error_csv(
+                    ruta, n, "falten columnes (cal inici, fi i acord)")
             try:
-                items.append(pipeline.Clip(
-                    float(fila[0]), float(fila[1]),
-                    (fila[2].strip(), fila[0])))
+                ini, fi = float(fila[0]), float(fila[1])
             except ValueError:
-                # linia malmesa al CSV: no la podem parsejar. Abans
-                # s'ignorava en silenci (perdua de dades invisible).
-                logging.getLogger("auto_chords").warning(
-                    "acords: linia ignorada (no numerica): %r", fila)
-                continue
+                raise _error_csv(
+                    ruta, n, "inici/fi no numèrics") from None
+            items.append(pipeline.Clip(
+                ini, fi, (fila[2].strip(), fila[0])))
     return items
 
 
 def llegeix_abc(ruta):
     """Llig `estructura_ABC.csv` com a tuples `(ini, fi, lletra, família)`.
 
-    Mateix tracte que `llegeix_acords` (paritat #11): una línia **malmesa**
-    (columna que falta o valor no numèric) es **descarta amb avís**, no fa
-    petar l'obertura del tema. I una lletra o família buida cau al valor per
-    defecte del model («-» i, la família, la lletra) en comptes de quedar
-    `None` — que després s'hauria escrit al CSV com «None».
+    Política ESTRICTA: una línia **malmesa** (columna que falta o valor no
+    numèric) rebutja el fitxer/projecte sencer; no se'n descarta cap. Una
+    lletra o família buida sí que és vàlida i cau al valor per defecte del
+    model («-» i, la família, la lletra) en comptes de quedar `None` — que
+    després s'hauria escrit al CSV com «None».
     """
     items = []
     with open(ruta, encoding="utf-8") as f:
-        for r in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        camps = set(reader.fieldnames or ())
+        if not {"inici_s", "fi_s"}.issubset(camps):
+            raise _error_csv(
+                ruta, 1, "falten les columnes inici_s/fi_s")
+        for r in reader:
             try:
                 ini = float(r["inici_s"])
                 fi = float(r["fi_s"])
             except (TypeError, ValueError, KeyError):
-                logging.getLogger("auto_chords").warning(
-                    "estructura: linia ignorada (no vàlida): %r", r)
-                continue
+                raise _error_csv(
+                    ruta, reader.line_num,
+                    "inici_s/fi_s absents o no numèrics") from None
             lletra = str(r.get("lletra") or "").strip() or pipeline.SENSE_SECCIO
             fam = str(r.get("família") or "").strip() or lletra
             items.append((ini, fi, lletra, fam))

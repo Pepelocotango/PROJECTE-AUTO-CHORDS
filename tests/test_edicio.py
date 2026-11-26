@@ -3235,10 +3235,9 @@ class TestRegla8TempsValids(_regles_or___Base):
         self.assertEqual(trams[0][2], 120.0)          # BPM de seguretat
         self.assertEqual((trams[0][3], trams[0][4]), (4, 4))
 
-    def test_estructura_amb_linies_malmeses_no_peta(self):
-        """El lector de l'ABC (cami de CARREGA) ha de ser tan robust com el
-        dels acords: una linia malmesa es descarta amb avis i la resta del tema
-        s'obre igual (abans petava i el tema no s'obria)."""
+    def test_estructura_amb_linia_malmesa_rebutja_el_fitxer(self):
+        """Qualsevol línia malmesa rebutja el CSV sencer, sense descartar-ne
+        només una part."""
         import tempfile
 
         from app import visor as visor_mod
@@ -3247,10 +3246,60 @@ class TestRegla8TempsValids(_regles_or___Base):
         with open(ruta, "w", encoding="utf-8") as f:
             f.write("inici_s,fi_s,durada_s,lletra,família,compas_ini,compas_fi\n")
             f.write("0.0,5.0,5.0,A,A,1.1,5.1\n")
-            f.write("x,9.0,9.0,Z,Z,1.1,5.1\n")      # no numeric -> fora
-            f.write("5.0,10.0,5.0,B\n")              # sense família -> la lletra
+            f.write("x,9.0,9.0,Z,Z,1.1,5.1\n")      # no numeric -> rebutja
+            f.write("5.0,10.0,5.0,B\n")              # seria vàlida
+        with self.assertRaisesRegex(ValueError, r"estructura_ABC\.csv: línia 3"):
+            visor_mod.llegeix_abc(ruta)
+
+    def test_estructura_amb_familia_buida_es_valida(self):
+        import tempfile
+
+        from app import visor as visor_mod
+        td = tempfile.mkdtemp()
+        ruta = os.path.join(td, "estructura_ABC.csv")
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("inici_s,fi_s,durada_s,lletra,família,compas_ini,compas_fi\n")
+            f.write("0.0,5.0,5.0,A,A,1.1,5.1\n")
+            f.write("5.0,10.0,5.0,B\n")
         self.assertEqual(visor_mod.llegeix_abc(ruta),
                          [(0.0, 5.0, "A", "A"), (5.0, 10.0, "B", "B")])
+
+    def test_acords_amb_linia_malmesa_rebutja_el_fitxer(self):
+        import tempfile
+
+        from app import visor as visor_mod
+        td = tempfile.mkdtemp()
+        ruta = os.path.join(td, "acords.csv")
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("inici_s,fi_s,acord\n")
+            f.write("0.0,1.0,C\n")
+            f.write("x,2.0,G\n")
+        with self.assertRaisesRegex(ValueError, r"acords\.csv: línia 3"):
+            visor_mod.llegeix_acords(ruta)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("0.0\n")
+        with self.assertRaisesRegex(ValueError, "falten columnes"):
+            visor_mod.llegeix_acords(ruta)
+
+    def test_visor_no_obre_ni_toca_un_csv_malmes(self):
+        import tempfile
+
+        from app import visor as visor_mod
+        td = tempfile.mkdtemp()
+        wav = os.path.join(td, "tema.wav")
+        with wave.open(wav, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(44100)
+            w.writeframes(b"\x00\x00" * 44100)
+        ruta = os.path.join(td, "acords.csv")
+        contingut = "inici_s,fi_s,acord\n0.0,1.0,C\nx,2.0,G\n"
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(contingut)
+        with self.assertRaisesRegex(ValueError, "acords.csv"):
+            visor_mod.Visor(wav, ruta, None, 120.0, 4, True)
+        with open(ruta, encoding="utf-8") as f:
+            self.assertEqual(f.read(), contingut)
 
     def test_el_mapa_del_visor_no_pot_quedar_trencat(self):
         """Construir el mapa (R1/R2/R4/R8) sempre ix normalitzat, vinga d'on
@@ -4728,6 +4777,29 @@ class TestLlistaTempo(_undo_temps___Base):
         self.assertIn("150", v.llista_tempo.item(1, 2).text())
         self.assertEqual(v.llista_tempo.item(1, 3).text(), "4/4")
 
+    def test_editor_conserva_bpm_i_compas_de_l_ultim_clip(self):
+        """L'Editor no ha d'obligar l'últim clip a N enter."""
+        _w, v = self._prepara()
+        v.tempo_trams = [
+            mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4", n=5),
+            mapa_tempo.TramMapa(10.0, 20.0, 120.0, "normal", "4/4", n=5),
+            mapa_tempo.TramMapa(20.0, 30.0, 120.0, "normal", "6/8", "",
+                                6.6666667, "negra_punt"),
+        ]
+        v._actualitza_temps()
+        v._focus_editor("tempo", 1)
+        v.ed_nom.setText("150")
+        v.ed_fam.setText("4/4")
+        v.ed_n.setText("4")
+        v._aplica_editor()
+        ultim = v.tempo_trams[2]
+        self.assertAlmostEqual(float(ultim.bpm), 120.0, places=6)
+        self.assertEqual(ultim.compassos, "6/8")
+        self.assertEqual(ultim.beat_unit, "negra_punt")
+        self.assertFalse(float(ultim.n).is_integer())
+        self.assertAlmostEqual(
+            float(ultim.n), 13.6 * 120.0 / (3.0 * 60.0), places=6)
+
     def test_aplicar_al_vei_rebutja_si_fora_de_banda(self):
         """Si el veí no cap amb la referència esquerra, rebuig sense mutar."""
         _w, v = self._prepara()
@@ -4737,9 +4809,10 @@ class TestLlistaTempo(_undo_temps___Base):
             mapa_tempo.TramMapa(20.0, 30.0, 120.0, "normal", "4/4", n=5),
         ]
         v._actualitza_temps()
-        v._focus_editor("tempo", 1)
+        v._focus_editor("tempo", 0)
         abans = [tuple(t) for t in v.tempo_trams]
-        # 5 compassos de 4/4 en 19,99 s → fi 29,99; el veí queda amb 0,01 s.
+        # 5 compassos de 4/4 en 19,99 s → fi 19,99; el veí (10–20) queda
+        # amb 0,01 s i no cap amb cap combinació.
         bpm = 5 * 4 * 60.0 / 19.99
         v.ed_nom.setText(f"{bpm:.6f}")
         v.ed_fam.setText("4/4")

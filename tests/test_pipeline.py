@@ -4320,6 +4320,30 @@ class MetronomTests(unittest.TestCase):
             [round(t, 3) for t in self._onsets(self._a_array(out))],
             [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 
+    def test_pols_amb_figures_de_punt_no_queden_mudes_ni_irregulars(self):
+        """`negra_punt`/`corxera_punt` també cliquen a cada pols del compàs."""
+        from app import metronom
+        from app.tempo_map import TempoMap
+        casos = [
+            (3, 4, "negra_punt", 3.0, [0.0, 0.75, 1.5, 2.25]),
+            (6, 4, "negra_punt", 3.0, [0.0, 0.75, 1.5, 2.25]),
+            (3, 8, "corxera_punt", 1.5, [0.0, 0.375, 0.75, 1.125]),
+            (3, 4, "corxera_punt", 3.0,
+             [0.0, 0.375, 0.75, 1.125, 1.5, 1.875, 2.25, 2.625]),
+        ]
+        for num, den, unit, dur, esperat in casos:
+            with self.subTest(compas=f"{num}/{den}", unit=unit):
+                mapa = TempoMap([
+                    mapa_tempo.TramMapa(
+                        0.0, dur, 120.0, "normal", f"{num}/{den}", "",
+                        None, unit)])
+                out = metronom.mescla_metronom(
+                    self._silenci(dur), self.SR, 0.0, 120.0, num,
+                    volum=1.0, den=den, mapa=mapa, click_unit="pols")
+                self.assertEqual(
+                    [round(t, 3) for t in self._onsets(self._a_array(out))],
+                    esperat)
+
     def test_2_2_clica_blanques(self):
         from app import metronom
         out = metronom.mescla_metronom(self._silenci(3.0), self.SR,

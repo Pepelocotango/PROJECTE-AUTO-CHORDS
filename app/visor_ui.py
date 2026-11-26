@@ -220,9 +220,9 @@ class VisorUIMixin:
             self.registra(f"Visor ERROR: {traceback.format_exc()}")
             self.visor_ref = None
             self._mostra_placeholder_visor()
-            # Un model invàlid (p. ex. `mapa_tempo.csv` amb un beat_unit
-            # desconegut) ha de rebutjar-se amb un missatge VISIBLE: no n'hi
-            # prou amb el log (regla #1, «es repara i s'avisa, mai en silenci»).
+            # Un model invàlid (p. ex. un CSV amb una línia malmesa o un
+            # `mapa_tempo.csv` amb un beat_unit desconegut) ha de rebutjar-se
+            # amb un missatge VISIBLE i sense tocar cap fitxer (regla #1).
             if hasattr(self, "avisa"):
                 self.avisa("Auto Chords",
                            "No s'ha pogut carregar el projecte: el seu model "
