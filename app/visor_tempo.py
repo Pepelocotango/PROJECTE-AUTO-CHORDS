@@ -346,7 +346,7 @@ class TempoMixin:
                 nous = mapa_tempo.recalcula_tram_c(
                     trams, idx, self._durada_wav(),
                     bpm=float(bpm), num=int(num), den=int(den),
-                    camp="bpm", permet_ultim_fraccionari=True)
+                    camp="bpm", permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
             except ValueError as e:
                 self.avis_editor(f"Tempo: {e}")
                 return False
@@ -452,7 +452,7 @@ class TempoMixin:
                 nous = mapa_tempo.recalcula_tram_c(
                     trams, idx, self._durada_wav(), n=n,
                     bpm=float(bpm), num=num, den=den, camp="n",
-                    permet_ultim_fraccionari=False)
+                    permet_ultim_fraccionari=False, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"TAP mòbil: {e}")
             return False
@@ -544,7 +544,7 @@ class TempoMixin:
             nous = mapa_tempo.recalcula_tram_c(
                 trams, idx, self._durada_wav(),
                 n=int(n), bpm=float(trams[idx].bpm), num=int(num),
-                den=int(den), camp="n", permet_ultim_fraccionari=True)
+                den=int(den), camp="n", permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"Compassos: {e}")
             return False
@@ -635,7 +635,7 @@ class TempoMixin:
             nous = mapa_tempo.recalcula_tram_c(
                 base, idx, self._durada_wav(), n=n_t, bpm=bpm_t,
                 num=num_t, den=den_t, camp="n",
-                permet_ultim_fraccionari=True)
+                permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"Tempo: {e}")
             return False

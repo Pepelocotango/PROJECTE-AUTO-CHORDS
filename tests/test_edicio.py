@@ -4611,10 +4611,9 @@ class TestLlistaTempo(_undo_temps___Base):
         v._aplica_editor()
         self.assertAlmostEqual(v.tempo_trams[1].fi, 22.0, places=6)
         self.assertAlmostEqual(v.tempo_trams[2].ini, 22.0, places=6)
-        # El veí conserva N=5 i 4/4 de Ref. recalc; amb 8 s el BPM derivat
-        # és 150 (decisió «el veí conserva N i recalcula el BPM»).
-        self.assertAlmostEqual(v.tempo_trams[2].bpm, 150.0, places=6)
-        self.assertEqual(v.tempo_trams[2].n, 5)
+        # El veí s'ancora a la referència esquerra (4/4, 120 BPM): 8 s → N=4.
+        self.assertAlmostEqual(v.tempo_trams[2].bpm, 120.0, places=6)
+        self.assertEqual(v.tempo_trams[2].n, 4)
 
     def test_editor_rebutja_n_fraccionari_en_interior(self):
         _w, v = self._prepara()
@@ -4702,24 +4701,18 @@ class TestLlistaTempo(_undo_temps___Base):
         self.assertEqual(v.tempo_trams[1].n, 5)
         self.assertAlmostEqual(float(v.tempo_trams[1].fi), 18.0, places=6)
         self.assertAlmostEqual(float(v.tempo_trams[1].bpm), 150.0, places=6)
-        # Veí: conserva N=5 i 4/4 de Ref. recalc i ajusta el BPM (12 s → 100).
+        # Veí: s'ancora a la referència esquerra (4/4, 120 BPM): 12 s → N=6.
         self.assertEqual((int(v.tempo_trams[2].num),
                           int(v.tempo_trams[2].den)), (4, 4))
-        self.assertEqual(v.tempo_trams[2].n, 5)
+        self.assertEqual(v.tempo_trams[2].n, 6)
         self.assertAlmostEqual(float(v.tempo_trams[2].ini), 18.0, places=6)
-        self.assertAlmostEqual(float(v.tempo_trams[2].bpm), 100.0, places=6)
+        self.assertAlmostEqual(float(v.tempo_trams[2].bpm), 120.0, places=6)
         # La llista s'ha refrescat i la franja mostra el valor aplicat.
         self.assertIn("150", v.llista_tempo.item(1, 2).text())
         self.assertEqual(v.llista_tempo.item(1, 3).text(), "4/4")
 
     def test_aplicar_al_vei_rebutja_si_fora_de_banda(self):
-        """El veí conserva N; si el BPM derivat ix de banda, rebuig sense mutar.
-
-        Abans es canviava la signatura del veí perquè encaixara. Ara, amb el
-        recalc adaptatiu del 2026-11-18, el veí conserva N i compàs i només
-        recalcula el BPM; 0,3 s per a 5 compassos de 4/4 donaria 4000 BPM,
-        així que l'operació es rebutja amb un avís.
-        """
+        """Si el veí no cap amb la referència esquerra, rebuig sense mutar."""
         _w, v = self._prepara()
         v.tempo_trams = [
             mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4", n=5),
@@ -4729,13 +4722,13 @@ class TestLlistaTempo(_undo_temps___Base):
         v._actualitza_temps()
         v._focus_editor("tempo", 1)
         abans = [tuple(t) for t in v.tempo_trams]
-        # 5 compassos de 4/4 en 19,7 s → fi 29,7; el veí queda amb 0,3 s.
-        bpm = 5 * 4 * 60.0 / 19.7
+        # 5 compassos de 4/4 en 19,99 s → fi 29,99; el veí queda amb 0,01 s.
+        bpm = 5 * 4 * 60.0 / 19.99
         v.ed_nom.setText(f"{bpm:.6f}")
         v.ed_fam.setText("4/4")
         with patch.object(v, "avis_editor") as av:
             v._aplica_editor()
-            self.assertIn("fora de la banda de BPM", av.call_args[0][0])
+            self.assertIn("no cap amb cap combinació", av.call_args[0][0])
         self.assertEqual([tuple(t) for t in v.tempo_trams], abans,
                          "el rebuig no ha de mutar cap clip")
 

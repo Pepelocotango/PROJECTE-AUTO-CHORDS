@@ -229,7 +229,7 @@ def a_tuples(trams):
 
 def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
                      num=None, den=None, camp="bpm",
-                     permet_ultim_fraccionari=False):
+                     permet_ultim_fraccionari=False, ref_base=None):
     """Edita un clip mantenint **sempre `N` enter** (§13.4).
 
     - Trams interiors: `n` exacte (enter) → `fi` derivada; el veí conserva el
@@ -237,7 +237,9 @@ def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
       `x/x`, el clip conserva les fronteres i `N` s'arrodoneix si cal.
     - Últim/únic: el final no es mou. Amb `camp="n"`, `n` és exacte i es
       recalcula el BPM. En la resta, `N` s'arrodoneix a l'enter més pròxim i el
-      BPM es deriva per encaixar-hi (mai queda `N` fraccionari).
+      BPM es deriva per encaixar-hi, excepte si `permet_ultim_fraccionari=True`.
+    - Si `ref_base=(bpm,num,den)` arriba, el veí dret s'ancora a eixa
+      referència (el clip anterior al seleccionat), no al seu propi compàs.
     """
     net = [des_de_tupla(t) for t in (trams or ())]
     if not net:
@@ -322,18 +324,49 @@ def recalcula_tram_c(trams, idx, durada, *, n=None, bpm=None,
                      seg.num, seg.den))
         if n_seg <= 0:
             raise ValueError("El tram següent no té cap compàs")
+        n_seg_fracc = abs(n_seg - round(n_seg)) > tempo_map.TOL
         n_seg = float(max(1, tempo_map._enter_mes_proper(n_seg)))
         dur_seg = float(seg.fi) - fi_final
         if dur_seg <= tempo_map.TOL:
             raise ValueError("El veí de la dreta quedaria sense durada")
-        bq_seg = float(seg.num) * 4.0 / float(seg.den)
-        bpm_seg = float(n_seg) * bq_seg * 60.0 / dur_seg
-        if not (limits.BPM_MIN <= bpm_seg <= limits.BPM_MAX):
-            raise ValueError(
-                "El veí de la dreta quedaria fora de la banda de BPM")
-        out[i + 1] = TramMapa(
-            fi_final, float(seg.fi), bpm_seg, seg.tipus, seg.compassos,
-            seg.agrupacio, n_seg, seg.beat_unit)
+        # L'últim veí pot conservar BPM/compàs i N fraccionari (§13.4).
+        # Només si ja era fraccionari; si era enter, continua ancorat a la
+        # referència com qualsevol veí.
+        if (permet_ultim_fraccionari and i + 1 == len(net) - 1
+                and n_seg_fracc):
+            bq_seg = float(seg.num) * 4.0 / float(seg.den)
+            n_seg = float(dur_seg) * float(seg.bpm) / (bq_seg * 60.0)
+            out[i + 1] = TramMapa(
+                fi_final, float(seg.fi), float(seg.bpm), seg.tipus,
+                seg.compassos, seg.agrupacio, n_seg, seg.beat_unit)
+        else:
+            if ref_base is not None:
+                recalc = tempo_recalc.recalculca_vei_ref(
+                    dur_seg, float(ref_base[0]), int(ref_base[1]),
+                    int(ref_base[2]))
+                if recalc is None:
+                    raise ValueError(
+                        "El veí de la dreta no cap amb cap combinació "
+                        "vàlida a partir de la referència esquerra")
+                num_seg = int(recalc["num"])
+                den_seg = int(recalc["den"])
+                n_seg = float(recalc["n"])
+                bpm_seg = float(recalc["bpm"])
+                agr_seg = (seg.agrupacio
+                           if (num_seg, den_seg) ==
+                           (int(seg.num), int(seg.den)) else "")
+                compas_seg = f"{num_seg}/{den_seg}"
+            else:
+                bq_seg = float(seg.num) * 4.0 / float(seg.den)
+                bpm_seg = float(n_seg) * bq_seg * 60.0 / dur_seg
+                num_seg, den_seg = int(seg.num), int(seg.den)
+                agr_seg, compas_seg = seg.agrupacio, seg.compassos
+            if not (limits.BPM_MIN <= bpm_seg <= limits.BPM_MAX):
+                raise ValueError(
+                    "El veí de la dreta quedaria fora de la banda de BPM")
+            out[i + 1] = TramMapa(
+                fi_final, float(seg.fi), bpm_seg, seg.tipus, compas_seg,
+                agr_seg, n_seg, seg.beat_unit)
     return out
 
 

@@ -466,7 +466,7 @@ class EditorMixin:
             nous = mapa_tempo.recalcula_tram_c(
                 base, idx, self._durada_wav(), n=n_actual,
                 bpm=float(bpm), num=num, den=den,
-                camp="n", permet_ultim_fraccionari=True)
+                camp="n", permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"Tempo: {e}")
             return False
@@ -520,7 +520,7 @@ class EditorMixin:
             nous = mapa_tempo.recalcula_tram_c(
                 base, idx, self._durada_wav(), n=n_actual,
                 bpm=float(tr.bpm), num=num, den=den,
-                camp="n", permet_ultim_fraccionari=True)
+                camp="n", permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"Tempo: {e}")
             return False
@@ -553,7 +553,7 @@ class EditorMixin:
             nous = mapa_tempo.recalcula_tram_c(
                 trams, idx, self._durada_wav(), n=n_int,
                 bpm=float(tr.bpm), num=int(tr.num), den=int(tr.den),
-                camp="n", permet_ultim_fraccionari=True)
+                camp="n", permet_ultim_fraccionari=True, ref_base=self.referencia_tempo_base(idx))
         except ValueError as e:
             self.avis_editor(f"Tempo: {e}")
             return False

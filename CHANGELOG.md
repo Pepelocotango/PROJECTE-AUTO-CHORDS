@@ -5,6 +5,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Veí dret ancorat a la referència esquerra (2026-11-26)
+- `recalcula_tram_c()` usa `ref_base` per al veí dret, com §13.5.
+- Si el veí dret és l’últim clip i ja tenia `N` fraccionari, conserva BPM,
+  compàs i unitat en lloc de forçar un enter.
+- Actualitzats els tests de recalcul i la redacció de §13.4 del metrònom.
+
 ### Corregit — Cobertura, enganxat de tempo i exportació (2026-11-25)
 - Editar l’inici de la primera secció ja no deixa un forat: la cobertura es
   normalitza immediatament.

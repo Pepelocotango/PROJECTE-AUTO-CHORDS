@@ -174,11 +174,11 @@ compassos sencers. El model és permissiu:
     unitat derivada i l'usuari decideix.
 
   El **BPM intern no canvia mai** en un canvi de compàs: només es recalcula el
-  **BPM visible** amb la unitat resultant. El **metrònom per defecte clica el
-  denominador** i accentua els inicis de grup: `6/8` → 6 corxeres amb accents
-  a 1 i 4, `9/8` → 9, `12/8` → 12. Una unitat explícita
-  (`corxera`, `semicorxera`…) mana mentre siga compatible; el denominador
-  només és el fallback si la unitat no encaixa en el compàs.
+  **BPM visible** amb la unitat resultant. El **metrònom per defecte clica la
+  unitat de pols explícita de cada tram** i accentua els inicis de grup:
+  `6/8` amb `negra_punt` → 2 clics amb accents a 1 i 4; `9/8` → 3; `12/8` →
+  4. Si la unitat no encaixa amb el compàs, el **denominador** (`4/den`) és el
+  fallback.
 - **Persistència**: `mapa_tempo.csv` porta `beat_unit` al final i es llig per
   noms; columna absent o valor desconegut = **rebuig**, valor buit =
   derivar+avisar. `.acproj` **FORMAT 5** només desa el model actual; els

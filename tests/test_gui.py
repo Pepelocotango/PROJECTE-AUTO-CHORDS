@@ -6678,7 +6678,7 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertAlmostEqual(vr.tempo_trams[1][2], 90.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][0], 34.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][1], 60.0, places=6)
-        self.assertAlmostEqual(vr.tempo_trams[2][2], 138.461538, places=5)
+        self.assertAlmostEqual(vr.tempo_trams[2][2], 120.0, places=5)
 
     def test_edita_n_compassos_no_es_bloqueja_per_altres_clips(self):
         vr = self.w.visor_ref
@@ -6841,7 +6841,7 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertAlmostEqual(vr.tempo_trams[1][1], 28.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][0], 28.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][1], 60.0, places=6)
-        self.assertAlmostEqual(vr.tempo_trams[2][2], 112.5, places=6)
+        self.assertAlmostEqual(vr.tempo_trams[2][2], 120.0, places=6)
 
     def test_edita_tempo_objectiu_canviar_signatura_mou_la_fi(self):
         vr = self.w.visor_ref
@@ -6858,7 +6858,7 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertEqual(vr.tempo_trams[1][2], 84.0)
         self.assertAlmostEqual(vr.tempo_trams[1][1], 35.0, places=6)
         self.assertAlmostEqual(vr.tempo_trams[2][0], 35.0, places=6)
-        self.assertAlmostEqual(vr.tempo_trams[2][2], 144.0, places=6)
+        self.assertAlmostEqual(vr.tempo_trams[2][2], 115.2, places=6)
 
     def test_edicio_manual_mou_com_a_màxim_una_frontera(self):
         """Editar N mou només la frontera compartida seleccionat/veí dret."""
