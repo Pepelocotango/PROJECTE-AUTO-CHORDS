@@ -851,6 +851,46 @@ class TestMapaTempoDeBeats(unittest.TestCase):
             [0.0, 0.5], 20.0, 4, 4, 4, 0.0001)
         self.assertEqual(trams, [])
 
+    @staticmethod
+    def _downbeats_variats():
+        dbs = [2.0]
+        t = 2.0
+        for s in (2.0, 2.0, 2.05, 2.0, 2.1, 1.95, 2.0, 2.0, 2.05):
+            t += s
+            dbs.append(round(t, 6))
+        return dbs, t + 0.7
+
+    def test_downbeats_ancoren_fronteres_mode_fix(self):
+        dbs, durada = self._downbeats_variats()
+        trams, _avisos = pipeline.mapa_tempo_de_beats(
+            [], durada, 4, 4, cada_compassos=2, tolerancia=0.0001,
+            downbeats=dbs, permet_ultim_fraccionari=True)
+        self.assertTrue(trams)
+        # El pickup inicial és un tram propi fins al primer downbeat.
+        self.assertAlmostEqual(float(trams[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(trams[0][1]), dbs[0], places=6)
+        downset = {round(x, 6) for x in dbs} | {0.0}
+        for tr in trams[:-1]:
+            self.assertIn(round(float(tr[0]), 6), downset)
+            self.assertIn(round(float(tr[1]), 6), downset)
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+        self.assertAlmostEqual(float(trams[-1][1]), durada, places=6)
+
+    def test_downbeats_ancoren_fronteres_mode_adaptatiu(self):
+        dbs, durada = self._downbeats_variats()
+        trams, _avisos = pipeline.mapa_tempo_de_beats(
+            [], durada, 4, 4, adaptatiu=True, tolerancia_ms=25.0,
+            min_compassos=2, max_compassos=8, downbeats=dbs,
+            permet_ultim_fraccionari=True)
+        self.assertTrue(trams)
+        self.assertAlmostEqual(float(trams[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(trams[0][1]), dbs[0], places=6)
+        downset = {round(x, 6) for x in dbs} | {0.0}
+        for tr in trams[:-1]:
+            self.assertIn(round(float(tr[0]), 6), downset)
+            self.assertIn(round(float(tr[1]), 6), downset)
+
 
 class TestMapaTempoAdaptatiu(unittest.TestCase):
     """Segmentació adaptativa: trams on cal, deriva ≤ ε, N enter."""

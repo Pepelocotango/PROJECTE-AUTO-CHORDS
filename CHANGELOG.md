@@ -5,6 +5,15 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — QM amb compassos i ancoratge a downbeats (2026-11-26)
+- El motor de beats del diàleg té ara tres opcions: **Queen Mary (beats +
+  compassos)** —per defecte—, Queen Mary (només beats) i Nostre.
+- Quan hi ha downbeats de QM, les fronteres del mapa s'**ancoren a les línies
+  de compàs reals** en lloc de comptar cada N beats; el pickup inicial va com a
+  tram propi. Així s'eviten trams espuris (p. ex. 77 BPM al primer tram o
+  101 BPM al final) que produïa el tempotracker en mode només-beats.
+- L'etiqueta del motor ja reflecteix el plugin que s'executa.
+
 ### Afegit — Detecta el tempo per trams adaptatiu (2026-11-26)
 - Nou mode **«Adaptativa»**: en lloc de mesurar cada N compassos, tria trams de
   durada variable amb una **deriva màxima per tram** (per defecte 25 ms) i un

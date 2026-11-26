@@ -44,11 +44,14 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         form.addRow("Abast:", self.cb_abast)
 
         self.cb_motor = QComboBox()
-        self.cb_motor.addItem("Queen Mary (qm-barbeattracker)", "qm")
+        self.cb_motor.addItem("Queen Mary (beats + compassos)", "qm")
+        self.cb_motor.addItem("Queen Mary (només beats)", "qm_beats")
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
-            "Queen Mary és el motor de referència; el nostre és més ràpid.")
+            "«Beats + compassos» (recomanat) ancora les fronteres als "
+            "downbeats de QM i evita trams espuris; «només beats» infereix "
+            "els compassos comptant; «nostre» és el motor intern, més ràpid.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSpinBox()
@@ -197,7 +200,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         return self.cb_abast.currentData() or "tot"
 
     def motor(self):
-        """`"qm"` o `"nostre"`."""
+        """`"qm"` (beats + compassos), `"qm_beats"` o `"nostre"`."""
         return self.cb_motor.currentData() or "qm"
 
     def sensibilitat(self):

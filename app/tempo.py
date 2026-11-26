@@ -1069,8 +1069,60 @@ def _ibi_mediana(beats):
     return float(np.median(bona)) if bona.size else med
 
 
+def _neteja_downbeats(downbeats, durada):
+    """Downbeats vàlids, ordenats i dins de la WAV."""
+    if not downbeats:
+        return []
+    d = float(durada or 0.0)
+    return sorted({round(float(x), 6) for x in downbeats
+                   if 0.0 - 1e-6 <= float(x) <= d + 1e-6})
+
+
+def _trams_downbeats(bl, durada, num, den, cada_compassos, tolerancia, bq):
+    """Mapa fix ancorat als **downbeats** reals (línies de compàs de QM).
+
+    Cada frontera cau en un downbeat, no en un beat comptat. Així una inserció
+    o un forat del tracker no desplaça la graella de compassos (era el motiu
+    dels trams espuris, p. ex. 101 BPM). El pickup inicial [0, bl[0]) va com a
+    tram propi amb el BPM del primer tram musical.
+    """
+    cada = max(1, int(cada_compassos))
+    n = len(bl)
+    edges = list(range(0, n, cada))
+    if edges[-1] != n - 1:
+        edges.append(n - 1)
+    bloc = []
+    for a, b in zip(edges, edges[1:]):
+        dt = bl[b] - bl[a]
+        if dt <= 1e-6:
+            continue
+        m = b - a
+        bloc.append((bl[a], bl[b], m * bq * 60.0 / dt, m))
+    if not bloc:
+        return [], bl[0] if bl else 0.0
+    out = []
+    for ini, fi, bpm, m in bloc:
+        if (out and out[-1][2] > 0
+                and abs(bpm - out[-1][2]) / out[-1][2] <= float(tolerancia)):
+            p_ini, _p_fi, _p_bpm, p_m = out[-1]
+            m_tot = p_m + m
+            out[-1] = (p_ini, fi, m_tot * bq * 60.0 / (fi - p_ini), m_tot)
+            continue
+        out.append((ini, fi, bpm, m))
+    trams = [(float(i), float(f), float(bp), int(num), int(den))
+             for i, f, bp, _m in out]
+    if bl[0] > 0.25 and trams:
+        trams.insert(0, (0.0, float(bl[0]), trams[0][2], int(num), int(den)))
+    if trams:
+        ini, _fi, bpm, nu, de = trams[-1]
+        if durada - ini > 1e-6:
+            trams[-1] = (ini, durada, bpm, nu, de)
+    return trams, bl[0]
+
+
 def beats_a_trams(beats, durada, num=4, den=4, cada_compassos=4,
-                  tolerancia=0.01, offset=None, beat_unit=None):
+                  tolerancia=0.01, offset=None, beat_unit=None,
+                  downbeats=None):
     """Mapa de tempo per blocs de compassos a partir dels beats seguits.
 
     Contracte de la graella: **cada tram ha de contindre un nombre enter de
@@ -1093,6 +1145,10 @@ def beats_a_trams(beats, durada, num=4, den=4, cada_compassos=4,
         beat_unit or bpm_unit.unitat_per_defecte(num, den, ""))
     q_per_beat = bpm_unit.factor(unit)
     beats_per_bar = (bq / q_per_beat) if q_per_beat > 0 else bq
+    db = _neteja_downbeats(downbeats, durada)
+    if len(db) >= 2 and bq > 0:
+        return _trams_downbeats(
+            db, durada, num, den, cada_compassos, tolerancia, bq)
     ts = sorted({round(float(t), 6) for t in (beats or ())
                  if 0.0 <= float(t) < durada - 1e-6})
     if len(ts) < 4 or durada <= 0 or bq <= 0:
@@ -1156,7 +1212,8 @@ def beats_a_trams(beats, durada, num=4, den=4, cada_compassos=4,
 
 def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
                             tolerancia_ms=25.0, min_compassos=2,
-                            max_compassos=24, offset=None, beat_unit=None):
+                            max_compassos=24, offset=None, beat_unit=None,
+                            downbeats=None):
     """Mapa de tempo **adaptatiu**: trams on cal, no cada N compassos.
 
     Segmenta els beats en trams de durada variable amb fronteres a línies de
@@ -1187,7 +1244,7 @@ def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
         return beats_a_trams(
             beats_in, durada, num=num, den=den,
             cada_compassos=min_b, tolerancia=0.01, offset=offset,
-            beat_unit=beat_unit)
+            beat_unit=beat_unit, downbeats=downbeats)
 
     if bq <= 0 or q_per_beat <= 0:
         return [], 0.0
@@ -1198,20 +1255,26 @@ def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
         return _fix(beats)
     ts = sorted({round(float(t), 6) for t in (beats or ())
                  if 0.0 <= float(t) < durada - 1e-6})
-    if len(ts) < 2 * bpb + 1:
-        return _fix(ts)
-    ibi_med = _ibi_mediana(ts)
-    # Pickup/forat inicial: si el primer forat cau prop de l'inici, arrenquem
-    # el grid estable després d'ell (el tros previ queda al primer tram).
-    a0 = 0
-    if ibi_med > 0:
-        for i in range(len(ts) - 1):
-            if ts[i + 1] - ts[i] > 1.8 * ibi_med and i < 2 * bpb:
-                a0 = i + 1
-    bar_idx = list(range(a0, len(ts) - bpb + 1, bpb))
-    if len(bar_idx) < 2:
-        return _fix(ts)
-    bl = [ts[i] for i in bar_idx]
+    db = _neteja_downbeats(downbeats, durada)
+    if len(db) >= 2:
+        # Ancoratge a les línies de compàs reals de QM.
+        bl = db
+    else:
+        if len(ts) < 2 * bpb + 1:
+            return _fix(ts)
+        ibi_med = _ibi_mediana(ts)
+        # Pickup/forat inicial: si el primer forat cau prop de l'inici,
+        # arrenquem el grid estable després d'ell (el tros previ queda al
+        # primer tram).
+        a0 = 0
+        if ibi_med > 0:
+            for i in range(len(ts) - 1):
+                if ts[i + 1] - ts[i] > 1.8 * ibi_med and i < 2 * bpb:
+                    a0 = i + 1
+        bar_idx = list(range(a0, len(ts) - bpb + 1, bpb))
+        if len(bar_idx) < 2:
+            return _fix(ts)
+        bl = [ts[i] for i in bar_idx]
     eps = max(0.0, float(tolerancia_ms)) / 1000.0
     M = len(bl)
 
@@ -1231,7 +1294,7 @@ def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
         err = 0.0
         for r in range(m + 1):
             pred = bl[i] + r * bar_period
-            err = max(err, abs(ts[bar_idx[i + r]] - pred))
+            err = max(err, abs(bl[i + r] - pred))
         return err
 
     INF = 1e9
@@ -1291,7 +1354,7 @@ def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
     ini, _fi, bpm, nu, de_ = trams[-1]
     if durada - ini > 1e-6:
         trams[-1] = (ini, durada, bpm, nu, de_)
-    return trams, ts[a0]
+    return trams, bl[0]
 
 
 def mapa_tempo_automatic(wav_path, log=None, durada=None, num=4, den=4,

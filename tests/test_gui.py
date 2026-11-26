@@ -6240,6 +6240,17 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.abast(), "tot")
         d.deleteLater()
 
+    def test_motors_disponibles_i_default_amb_compassos(self):
+        d = dialegs.DialegTempoPerTrams(None, durada=60.0)
+        motors = [d.cb_motor.itemData(i)
+                  for i in range(d.cb_motor.count())]
+        self.assertEqual(motors, ["qm", "qm_beats", "nostre"])
+        # Per defecte, QM amb beats + compassos (ancoratge a downbeats).
+        self.assertEqual(d.motor(), "qm")
+        d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
+        self.assertEqual(d.motor(), "qm_beats")
+        d.deleteLater()
+
     def test_unitat_del_detector_es_filtra_i_es_pot_triar(self):
         d = dialegs.DialegTempoPerTrams(
             None, durada=60.0, num=3, den=8,
@@ -6347,11 +6358,77 @@ class TestTempoPerTramsGui(unittest.TestCase):
             self.assertEqual(cada, 2)
             self.assertAlmostEqual(tol, 0.03)
             self.assertEqual(_kw.get("beat_unit"), "negra")
+            self.assertEqual(_kw.get("motor"), "qm")
+            self.assertEqual(_kw.get("mode"), "fixa")
             self.assertIsNotNone(w._fil_trams)
         finally:
             # El fil no s'ha arrencat mai (start és no-op): n'hi ha prou de
             # deixar-lo anar. Un `deleteLater()` d'un QThread ací acaba en un
             # DeferredDelete dins del teardown d'un altre test → segfault.
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
+    def test_llanca_el_fil_amb_motor_i_mode_adaptatiu(self):
+        w = self.w
+        capturat = []
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                capturat.append(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        class _DlgOK:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (4, 0.0001)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "qm_beats"
+
+            def sensibilitat(self):
+                return 70.0
+
+            def mode(self):
+                return "adaptatiu"
+
+            def tolerancia_ms(self):
+                return 25.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 16
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgOK):
+            w._detecta_tempo_per_trams()
+        try:
+            self.assertEqual(len(capturat), 1)
+            kw = capturat[0]
+            self.assertEqual(kw.get("motor"), "qm_beats")
+            self.assertEqual(kw.get("mode"), "adaptatiu")
+            self.assertAlmostEqual(kw.get("tolerancia_ms"), 25.0)
+            self.assertEqual(kw.get("min_compassos"), 2)
+            self.assertEqual(kw.get("max_compassos"), 16)
+            self.assertAlmostEqual(kw.get("sensibilitat"), 70.0)
+        finally:
             fil = w._fil_trams
             w._fil_trams = None
             if fil is not None:

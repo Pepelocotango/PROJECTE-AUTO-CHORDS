@@ -113,12 +113,27 @@ class FilTempoTrams(QThread):
     def log(self, t):
         self.missatge.emit(str(t))
 
+    def _motor_beats(self):
+        """`(motor, nomes_beats)` segons l'opció triada al diàleg.
+
+        `qm` = Queen Mary amb beats + compassos (recomanat, ancoratge a
+        downbeats); `qm_beats` = només beats (qm-tempotracker); `nostre` =
+        motor intern (només beats).
+        """
+        motor = str(self._motor or "qm")
+        if motor == "qm_beats":
+            return "qm", True
+        if motor == "nostre":
+            return "nostre", True
+        return "qm", False
+
     def _detecta_beats(self):
+        motor, nomes = self._motor_beats()
         kw = dict(
-            motor=self._motor, sensibilitat=self._sens,
+            motor=motor, sensibilitat=self._sens,
             bpb=self._num, den=self._den, bpm_hint=self._bpm_hint,
             bpm_min=self._min, bpm_max=self._max, preferit=self._pref,
-            beat_unit=self._beat_unit, log=self.log, nomes_beats=True,
+            beat_unit=self._beat_unit, log=self.log, nomes_beats=nomes,
         )
         if self._rang is not None:
             ini, fi = float(self._rang[0]), float(self._rang[1])
@@ -148,7 +163,8 @@ class FilTempoTrams(QThread):
                         adaptatiu=(self._mode == "adaptatiu"),
                         tolerancia_ms=self._tol_ms,
                         min_compassos=self._min_comp,
-                        max_compassos=self._max_comp)
+                        max_compassos=self._max_comp,
+                        downbeats=[t - ini for t in dbs])
                     trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
                              for (a, b, bpm, n, d) in trams_loc]
                 else:
@@ -160,7 +176,7 @@ class FilTempoTrams(QThread):
                         adaptatiu=(self._mode == "adaptatiu"),
                         tolerancia_ms=self._tol_ms,
                         min_compassos=self._min_comp,
-                        max_compassos=self._max_comp)
+                        max_compassos=self._max_comp, downbeats=dbs)
                 for aviso in avisos:
                     self.log(f"mapa: {aviso}")
                 res.update({"trams": trams, "beats": bts, "downbeats": dbs,
