@@ -5,6 +5,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Regla #11: talls de tempo fora de compàs (2026-11-26)
+- Partir un tram en una línia de compàs conserva BPM i compàs.
+- Fora de línia, cada meitat es recalcula perquè tinga `N` enter (§13.4) i
+  poden quedar amb compàs/BPM diferents. Exemple acceptat:
+  `0–3 s · 120 BPM · 3/4` + `3–10 s · 120 BPM · 7/4`.
+
 ### Corregit — Talls QM: les vies ràpides validen els beats (2026-11-26)
 - `_tall_simple_si_enter` i `_tall_qm_si_es_facil` comproven el nombre de
   beats QM per cada costat abans d’acceptar el tall.

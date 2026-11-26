@@ -714,6 +714,18 @@ class MarcadorsTempoTests(unittest.TestCase):
         self.assertAlmostEqual(out[0][1], out[1][0], places=9)
         self.assertAlmostEqual(out[1][1], 30.0, places=9)
 
+    def test_tall_fora_de_compas_pot_canviar_el_compas_de_cada_meitat(self):
+        """Regla #11: un tall lliure no exigeix el mateix BPM/compàs."""
+        out = tempo_map.parteix_tram_marcador(
+            [(0.0, 10.0, 120.0, 4, 4), (10.0, 20.0, 120.0, 4, 4)],
+            3.0, 20.0, recalculca=True, permissiu=True,
+            permet_ultim_fraccionari=True)
+        self.assertEqual(
+            [tuple(t[:5]) for t in out],
+            [(0.0, 3.0, 120.0, 3, 4),
+             (3.0, 10.0, 120.0, 7, 4),
+             (10.0, 20.0, 120.0, 4, 4)])
+
     def test_marcador_massa_a_prop_no_bloqueja(self):
         # `+` a 0,4 s (el cas del play): 1 compàs donaria 600 BPM, fora de
         # rang. El gest s'accepta conservant el BPM vigent i queda pendent

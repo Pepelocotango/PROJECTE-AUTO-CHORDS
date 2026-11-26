@@ -98,8 +98,11 @@ visualització, i pel **mateix camí d'usuari**:
 - **Diferències legítimes del carril de BPM/compàs**: alçada mitjana, sense
   edició inline ni «Reanomena en bloc»; sí franja Editor i llista pròpia.
 - **Semàntica**: partir un acord = dos trossos amb el mateix nom (el nou és
-  editable); fusionar = harmonia de l'esquerre. Partir un tram = dos trams amb
-  el mateix BPM i compàs.
+  editable); fusionar = harmonia de l'esquerre. Partir un tram = dos trams. Si
+  el tall cau en una línia de compàs, tots dos conserven el BPM i el compàs
+  heretats. Si cau fora de línia, cada meitat es recalcula per a tindre `N`
+  enter (§13.4) i poden quedar amb compàs o BPM diferents; no és un error:
+  `0–3 s · 120 BPM · 3/4` + `3–10 s · 120 BPM · 7/4` és un resultat vàlid.
 
 Les operacions **mixtes** (esborrar/copiar una selecció acord+secció+tram) són
 una sola operació i un sol `Ctrl+Z`.
