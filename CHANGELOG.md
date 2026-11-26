@@ -5,6 +5,13 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Graella visual i snap en mapes constants asimètrics (2026-11-26)
+- `grid_plan` i `grid_positions` fan servir el mapa també quan és constant
+  (5/8, 7/8, 6/8…), no només quan és variable.
+- Les divisions manuals respecten la unitat absoluta (p. ex. Negra en 5/8).
+- `snap_time` també consulta el mapa constant, de manera que graella, regle i
+  snap comparteixen l’ancoratge del compàs.
+
 ### Canviat — Regla #11: talls de tempo fora de compàs (2026-11-26)
 - Partir un tram en una línia de compàs conserva BPM i compàs.
 - Fora de línia, cada meitat es recalcula perquè tinga `N` enter (§13.4) i

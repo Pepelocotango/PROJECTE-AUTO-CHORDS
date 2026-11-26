@@ -163,7 +163,8 @@ def grid_plan(tempo_fix, bpm, bpb, pps, view_px, min_line_px=MIN_LINE_PX,
     pps = max(float(pps), 1e-9)
     if divisio and tempo_fix:
         mena, val = divisio
-        variable = mapa is not None and not mapa.es_constant()
+        # El mapa mana encara que siga constant: pot ser 5/8 o 7/8.
+        variable = mapa is not None
         if mapa is not None:
             bar_s, beat_s, _sub_s = mapa.durations(0.0)
             num_m, den_m = mapa.signatura(0.0)
@@ -270,7 +271,7 @@ def grid_positions(view_left, view_right, step, tol=1e-9,
 
     S'usa idènticament al regle i al grid → quadren sempre.
     """
-    if mapa is not None and kind is None and not mapa.es_constant():
+    if mapa is not None and kind is None:
         # Dedueix el nivell musical del `step` (per a les capes que no el saben).
         bar_s, beat_s, _s = mapa.durations(float(view_left))
         if step is not None and step >= bar_s - 1e-9:
@@ -279,7 +280,7 @@ def grid_positions(view_left, view_right, step, tol=1e-9,
             kind = "beat"
         else:
             kind = "sub"
-    if mapa is not None and kind is not None and not mapa.es_constant():
+    if mapa is not None and kind is not None:
         # Graella MUSICAL del mapa (l'espaiat varia amb el tempo/compàs).
         # `kind` pot ser ("bar", n) per als múltiples de compàs del min zoom.
         if isinstance(kind, tuple):
@@ -342,7 +343,7 @@ def snap_time(t: float, tempo_fix: bool, bpm: float, bpb: int,
 
     Fa servir el MATEIX `grid_plan` que el grid i el regle → sempre quadren.
     """
-    if mapa is not None and not mapa.es_constant():
+    if mapa is not None:
         bar_s, beat_s, sub_s = mapa.durations(t)
         step = snap_step(tempo_fix, bpm, bpb, pps, mapa)
         if step <= 0:

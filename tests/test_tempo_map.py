@@ -1763,6 +1763,27 @@ class TestSnapStep(unittest.TestCase):
 
 class TestGridPlan(unittest.TestCase):
 
+    def test_grid_positions_constant_5_8_manual_segueix_el_mapa(self):
+        """Un mapa constant 5/8 tampoc no pot usar la graella uniforme."""
+        mapa = TempoMap([(0.0, 10.0, 120.0, 5, 8)])
+        plan = tb.grid_plan(True, 120.0, 5, 60.0, 800.0, mapa=mapa,
+                            divisio=("beat", 1.0))
+        pos = list(tb.grid_positions(
+            0.0, 3.0, plan["snap"], mapa=mapa,
+            kind=plan["label_kind"]))
+        self.assertEqual([round(t, 6) for t in pos],
+                         [0.0, 0.5, 1.0, 1.25, 1.75, 2.25, 2.5, 3.0])
+
+    def test_grid_positions_constant_7_8_manual_segueix_el_mapa(self):
+        mapa = TempoMap([(0.0, 10.0, 120.0, 7, 8)])
+        plan = tb.grid_plan(True, 120.0, 7, 60.0, 800.0, mapa=mapa,
+                            divisio=("beat", 1.0))
+        pos = list(tb.grid_positions(
+            0.0, 3.0, plan["snap"], mapa=mapa,
+            kind=plan["label_kind"]))
+        self.assertEqual([round(t, 6) for t in pos],
+                         [0.0, 0.5, 1.0, 1.5, 1.75, 2.25, 2.75])
+
     def test_grid_plan_6_8_usa_el_compas_del_mapa(self):
         mapa = TempoMap([(0.0, 3.0, 120.0, 6, 8)])
         plan = tb.grid_plan(True, 120.0, 6, 60.0, 800.0, mapa=mapa)
