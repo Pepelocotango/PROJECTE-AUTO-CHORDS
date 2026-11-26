@@ -359,21 +359,33 @@ def detecta_tempo_per_trams(wav_path, log, durada, num=4, den=4,
 
 def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
                         tolerancia=0.01, beat_unit=None,
-                        permet_ultim_fraccionari=False):
+                        permet_ultim_fraccionari=False, adaptatiu=False,
+                        tolerancia_ms=25.0, min_compassos=2,
+                        max_compassos=24):
     """Construeix un mapa de trams a partir de **beats ja detectats**.
 
-    És la meitat pura de «Detecta el tempo per trams»: agrupa els beats en
-    blocs de `cada_compassos` compassos, deriva un BPM per bloc i força un
-    **N enter** per tram (excepte l'últim si `permet_ultim_fraccionari`).
+    És la meitat pura de «Detecta el tempo per trams». En mode fix agrupa els
+    beats en blocs de `cada_compassos` compassos; en mode **adaptatiu**
+    (`adaptatiu=True`) tria trams de durada variable amb una deriva màxima de
+    `tolerancia_ms` (`tempo.beats_a_trams_adaptatiu`). En tots dos casos força
+    un **N enter** per tram (excepte l'últim si `permet_ultim_fraccionari`).
     No toca la GUI ni desa res. Retorna `(trams, avisos)`; `([], avisos)` si
     no hi ha prou beats.
     """
     durada = float(durada or 0.0)
     beats = [float(t) for t in (beats or ())]
-    trams, _offset = tempo.beats_a_trams(
-        beats, durada, num=int(num), den=int(den),
-        cada_compassos=int(cada_compassos), tolerancia=float(tolerancia),
-        offset=None, beat_unit=beat_unit)
+    if adaptatiu:
+        trams, _offset = tempo.beats_a_trams_adaptatiu(
+            beats, durada, num=int(num), den=int(den),
+            tolerancia_ms=float(tolerancia_ms),
+            min_compassos=int(min_compassos),
+            max_compassos=int(max_compassos), offset=None,
+            beat_unit=beat_unit)
+    else:
+        trams, _offset = tempo.beats_a_trams(
+            beats, durada, num=int(num), den=int(den),
+            cada_compassos=int(cada_compassos),
+            tolerancia=float(tolerancia), offset=None, beat_unit=beat_unit)
     if not trams:
         return [], []
     trams, _ns, avisos = tempo_map.ajusta_compassos_sencers(

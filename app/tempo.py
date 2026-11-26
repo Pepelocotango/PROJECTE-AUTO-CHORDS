@@ -1154,6 +1154,146 @@ def beats_a_trams(beats, durada, num=4, den=4, cada_compassos=4,
     return trams, offset
 
 
+def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
+                            tolerancia_ms=25.0, min_compassos=2,
+                            max_compassos=24, offset=None, beat_unit=None):
+    """Mapa de tempo **adaptatiu**: trams on cal, no cada N compassos.
+
+    Segmenta els beats en trams de durada variable amb fronteres a línies de
+    compàs, minimitzant el nombre de trams subjecte a que la **deriva màxima**
+    dins de cada tram (desviació dels beats respecte de la graella de tempo
+    constant del tram) no supere `tolerancia_ms`.
+
+    És el que fa «orgànic» el mapa: els trams s'allarguen on el tempo és
+    estable i s'escurcen on doblega. Sempre respecta el contracte (fronteres a
+    línia de compàs i `N` enter); el resultat passa després per
+    `tempo_map.ajusta_compassos_sencers` com la graella fixa.
+
+    Si no pot complir la tolerància (beats massa irregulars o pocs), cau a la
+    graella fixa de `min_compassos` perquè el resultat sempre siga vàlid.
+    Retorna `(trams, offset)` amb tuples `(ini, fi, bpm, num, den)`.
+    """
+    durada = float(durada or 0.0)
+    num = int(num)
+    den = int(den or 4)
+    bq = float(num) * 4.0 / float(den)
+    unit = bpm_unit.normalitza(
+        beat_unit or bpm_unit.unitat_per_defecte(num, den, ""))
+    q_per_beat = bpm_unit.factor(unit)
+    min_b = max(1, int(min_compassos))
+    max_b = max(min_b, int(max_compassos))
+
+    def _fix(beats_in):
+        return beats_a_trams(
+            beats_in, durada, num=num, den=den,
+            cada_compassos=min_b, tolerancia=0.01, offset=offset,
+            beat_unit=beat_unit)
+
+    if bq <= 0 or q_per_beat <= 0:
+        return [], 0.0
+    bpb_f = bq / q_per_beat
+    bpb = int(round(bpb_f))
+    if bpb < 1 or abs(bpb_f - bpb) > 1e-6:
+        # No hi ha un nombre enter de beats per compàs: graella fixa.
+        return _fix(beats)
+    ts = sorted({round(float(t), 6) for t in (beats or ())
+                 if 0.0 <= float(t) < durada - 1e-6})
+    if len(ts) < 2 * bpb + 1:
+        return _fix(ts)
+    ibi_med = _ibi_mediana(ts)
+    # Pickup/forat inicial: si el primer forat cau prop de l'inici, arrenquem
+    # el grid estable després d'ell (el tros previ queda al primer tram).
+    a0 = 0
+    if ibi_med > 0:
+        for i in range(len(ts) - 1):
+            if ts[i + 1] - ts[i] > 1.8 * ibi_med and i < 2 * bpb:
+                a0 = i + 1
+    bar_idx = list(range(a0, len(ts) - bpb + 1, bpb))
+    if len(bar_idx) < 2:
+        return _fix(ts)
+    bl = [ts[i] for i in bar_idx]
+    eps = max(0.0, float(tolerancia_ms)) / 1000.0
+    M = len(bl)
+
+    def _cost(i, j):
+        """Deriva màxima (s) del tram [bl[i], bl[j]] a nivell de **compàs**.
+
+        Mesura la desviació de les línies de compàs reals respecte de la
+        graella constant del tram. Mesurar només els compassos (no cada beat)
+        fa la segmentació robusta al jitter del tracker: un beat solt mogut no
+        parteix el mapa si els compassos quadren.
+        """
+        m = j - i
+        dt = bl[j] - bl[i]
+        if m <= 0 or dt <= 0:
+            return 1e9
+        bar_period = dt / float(m)
+        err = 0.0
+        for r in range(m + 1):
+            pred = bl[i] + r * bar_period
+            err = max(err, abs(ts[bar_idx[i + r]] - pred))
+        return err
+
+    INF = 1e9
+
+    def _dp(min_try):
+        dp = [INF] * M
+        prev = [-1] * M
+        dp[0] = 0
+        for j in range(1, M):
+            for i in range(max(0, j - max_b), j - min_try + 1):
+                if dp[i] >= INF:
+                    continue
+                if _cost(i, j) <= eps and dp[i] + 1 < dp[j]:
+                    dp[j] = dp[i] + 1
+                    prev[j] = i
+        if dp[M - 1] >= INF:
+            return None
+        out = []
+        j = M - 1
+        while j > 0:
+            i = prev[j]
+            if i < 0:
+                return None
+            out.append((i, j))
+            j = i
+        out.reverse()
+        return out
+
+    # Intentem respectar el mínim demanat; si els beats són irregulars en
+    # algun punt, permetem trams d'1 compàs per aïllar eixe punt en lloc de
+    # renunciar a l'adaptatiu (un tram d'1 compàs sempre té cost 0).
+    segs = _dp(min_b)
+    if segs is None and min_b > 1:
+        segs = _dp(1)
+    if not segs:
+        return _fix(ts)
+    trams = []
+    for n, (i, j) in enumerate(segs):
+        fi = bl[j]
+        m = j - i
+        if fi - bl[i] <= 0:
+            return _fix(ts)
+        bpm = m * bq * 60.0 / (fi - bl[i])
+        if n == 0 and bl[i] > 0.25:
+            # Pickup/lead-in: tram propi de 0 fins a la primera línia estable,
+            # amb el BPM del primer tram musical (no pas amb el forat inclòs).
+            trams.append((0.0, float(bl[i]), float(bpm), num, den))
+            ini = bl[i]
+        elif n == 0:
+            ini = 0.0
+        else:
+            ini = bl[i]
+        trams.append((float(ini), float(fi), float(bpm), num, den))
+    if not trams:
+        return _fix(ts)
+    # L'últim tram s'allarga fins al final (pot quedar amb N fraccionari).
+    ini, _fi, bpm, nu, de_ = trams[-1]
+    if durada - ini > 1e-6:
+        trams[-1] = (ini, durada, bpm, nu, de_)
+    return trams, ts[a0]
+
+
 def mapa_tempo_automatic(wav_path, log=None, durada=None, num=4, den=4,
                          cada_compassos=4, tolerancia=0.01,
                          bpm_min=BPM_MIN, bpm_max=BPM_MAX,

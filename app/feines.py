@@ -85,7 +85,8 @@ class FilTempoTrams(QThread):
     def __init__(self, wav, durada, num, den, cada, tol, bpm_min=None,
                  bpm_max=None, preferit=None, beat_unit=None, parent=None,
                  motor=None, sensibilitat=50.0, abast="tot", rang=None,
-                 idx=None, es_ultim=False, bpm_hint=None):
+                 idx=None, es_ultim=False, bpm_hint=None, mode="fixa",
+                 tolerancia_ms=25.0, min_compassos=2, max_compassos=24):
         super().__init__(parent)
         self._wav = wav
         self._durada = float(durada)
@@ -104,6 +105,10 @@ class FilTempoTrams(QThread):
         self._idx = idx
         self._es_ultim = bool(es_ultim)
         self._bpm_hint = bpm_hint
+        self._mode = str(mode or "fixa")
+        self._tol_ms = float(tolerancia_ms)
+        self._min_comp = int(min_compassos)
+        self._max_comp = int(max_compassos)
 
     def log(self, t):
         self.missatge.emit(str(t))
@@ -139,7 +144,11 @@ class FilTempoTrams(QThread):
                         locals_b, fi - ini, num=self._num, den=self._den,
                         cada_compassos=self._cada, tolerancia=self._tol,
                         beat_unit=self._beat_unit,
-                        permet_ultim_fraccionari=self._es_ultim)
+                        permet_ultim_fraccionari=self._es_ultim,
+                        adaptatiu=(self._mode == "adaptatiu"),
+                        tolerancia_ms=self._tol_ms,
+                        min_compassos=self._min_comp,
+                        max_compassos=self._max_comp)
                     trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
                              for (a, b, bpm, n, d) in trams_loc]
                 else:
@@ -147,7 +156,11 @@ class FilTempoTrams(QThread):
                         bts, self._durada, num=self._num, den=self._den,
                         cada_compassos=self._cada, tolerancia=self._tol,
                         beat_unit=self._beat_unit,
-                        permet_ultim_fraccionari=True)
+                        permet_ultim_fraccionari=True,
+                        adaptatiu=(self._mode == "adaptatiu"),
+                        tolerancia_ms=self._tol_ms,
+                        min_compassos=self._min_comp,
+                        max_compassos=self._max_comp)
                 for aviso in avisos:
                     self.log(f"mapa: {aviso}")
                 res.update({"trams": trams, "beats": bts, "downbeats": dbs,

@@ -60,13 +60,49 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             "100 = flexible (accepta més variació).")
         form.addRow("Sensibilitat:", self.sp_sens)
 
+        self.cb_mode = QComboBox()
+        self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
+        self.cb_mode.addItem("Graella fixa (cada N compassos)", "fixa")
+        self.cb_mode.setToolTip(
+            "Adaptativa tria trams de durada variable: llargs on el tempo és "
+            "estable i curts on doblega, amb una deriva màxima per tram. La "
+            "graella fixa mesura un BPM cada N compassos.")
+        form.addRow("Mode:", self.cb_mode)
+
+        self.sp_eps = QSpinBox()
+        self.sp_eps.setRange(5, 200)
+        self.sp_eps.setValue(25)
+        self.sp_eps.setSuffix(" ms")
+        self.sp_eps.setToolTip(
+            "Deriva màxima permesa dins d'un tram (desviació dels beats "
+            "respecte del BPM constant del tram). 25 ms és un bon equilibri.")
+        form.addRow("Deriva màxima per tram:", self.sp_eps)
+
+        self.sp_min = QSpinBox()
+        self.sp_min.setRange(1, 32)
+        self.sp_min.setValue(2)
+        self.sp_min.setSuffix(" compassos")
+        self.sp_min.setToolTip(
+            "Cap tram no serà més curt que estos compassos (evita "
+            "micro-trams per jitter del detector).")
+        form.addRow("Mínim de compassos per tram:", self.sp_min)
+
+        self.sp_max = QSpinBox()
+        self.sp_max.setRange(1, 64)
+        self.sp_max.setValue(32)
+        self.sp_max.setSuffix(" compassos")
+        self.sp_max.setToolTip(
+            "Cap tram no serà més llarg que estos compassos, encara que la "
+            "deriva permeta allargar-lo més.")
+        form.addRow("Màxim de compassos per tram:", self.sp_max)
+
         self.sp_cada = QSpinBox()
         self.sp_cada.setRange(1, 64)
         self.sp_cada.setValue(max(1, int(cada)))
         self.sp_cada.setSuffix(" compassos")
         self.sp_cada.setToolTip(
-            "Cada quants compassos es mesura un BPM nou. 4 és un bon equilibri "
-            "entre precisió i nombre de trams.")
+            "Cada quants compassos es mesura un BPM nou (només en graella "
+            "fixa). 4 és un bon equilibri entre precisió i nombre de trams.")
         form.addRow("Nova mesura cada:", self.sp_cada)
 
         self.sp_tol = QDoubleSpinBox()
@@ -98,6 +134,8 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             self.cb_unitat.setCurrentIndex(_idx)
         form.addRow("Pols que segueix el detector:", self.cb_unitat)
         lay.addLayout(form)
+        self.cb_mode.currentIndexChanged.connect(self._actualitza)
+        self._actualitza()
 
         self.lb_info = QLabel(
             f"Durada del tema: {float(durada):.2f}s · compàs {int(num)}/"
@@ -126,6 +164,15 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         botons.accepted.connect(self.accept)
         botons.rejected.connect(self.reject)
         lay.addWidget(botons)
+
+    def _actualitza(self):
+        """Activa els camps que corresponen al mode triat."""
+        adapt = self.mode() == "adaptatiu"
+        self.sp_eps.setEnabled(adapt)
+        self.sp_min.setEnabled(adapt)
+        self.sp_max.setEnabled(adapt)
+        self.sp_cada.setEnabled(not adapt)
+        self.sp_tol.setEnabled(not adapt)
 
     @staticmethod
     def _pct(valor):
@@ -156,3 +203,19 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     def sensibilitat(self):
         """Sensibilitat del detector (0–100)."""
         return float(self.sp_sens.value())
+
+    def mode(self):
+        """`"adaptatiu"` o `"fixa"`."""
+        return self.cb_mode.currentData() or "adaptatiu"
+
+    def tolerancia_ms(self):
+        """Deriva màxima per tram en mil·lisegons."""
+        return float(self.sp_eps.value())
+
+    def min_compassos(self):
+        """Mínim de compassos per tram."""
+        return int(self.sp_min.value())
+
+    def max_compassos(self):
+        """Màxim de compassos per tram (mai menor que el mínim)."""
+        return max(self.min_compassos(), int(self.sp_max.value()))

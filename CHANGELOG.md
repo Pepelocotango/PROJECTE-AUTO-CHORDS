@@ -5,6 +5,15 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Detecta el tempo per trams adaptatiu (2026-11-26)
+- Nou mode **«Adaptativa»**: en lloc de mesurar cada N compassos, tria trams de
+  durada variable amb una **deriva màxima per tram** (per defecte 25 ms) i un
+  mínim/màxim de compassos. S'allarga on el tempo és estable i s'escurta on
+  doblega.
+- Fronteres sempre a línia de compàs i `N` enter; si un punt irregular obliga,
+  pot fer un tram d'1 compàs per aïllar-lo en lloc de fallar.
+- Es manté la **graella fixa** («cada N compassos») com a mode alternatiu.
+
 ### Afegit — Detecta el tempo per trams: motor, abast i beats (2026-11-26)
 - El diàleg ara té **abast** («Tota la cançó» o «Només el clip de tempo
   seleccionat»), **motor de beats** (Queen Mary o l'intern), **sensibilitat** i

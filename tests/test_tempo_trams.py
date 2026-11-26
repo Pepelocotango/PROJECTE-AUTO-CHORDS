@@ -852,5 +852,82 @@ class TestMapaTempoDeBeats(unittest.TestCase):
         self.assertEqual(trams, [])
 
 
+class TestMapaTempoAdaptatiu(unittest.TestCase):
+    """Segmentació adaptativa: trams on cal, deriva ≤ ε, N enter."""
+
+    @staticmethod
+    def _beats_constant(bpm, durada):
+        period = 60.0 / float(bpm)
+        out = []
+        t = 0.0
+        while t < durada:
+            out.append(round(t, 6))
+            t += period
+        return out
+
+    @staticmethod
+    def _beats_accelerando(bpm0, bpm1, durada):
+        out = []
+        t = 0.0
+        k = 0
+        while t < durada:
+            out.append(round(t, 6))
+            bpm = bpm0 + (bpm1 - bpm0) * min(1.0, t / durada)
+            t += 60.0 / bpm
+            k += 1
+        return out
+
+    def _mapa(self, beats, durada, eps=25.0):
+        return pipeline.mapa_tempo_de_beats(
+            beats, durada, 4, 4, cada_compassos=4, tolerancia=0.0001,
+            adaptatiu=True, tolerancia_ms=eps, min_compassos=2,
+            max_compassos=32, permet_ultim_fraccionari=True)
+
+    def test_tempo_constant_fa_pocs_trams(self):
+        beats = self._beats_constant(120.0, 80.0)
+        trams, _avisos = self._mapa(beats, 80.0)
+        self.assertTrue(trams)
+        # Un tempo estable no ha de generar una graella de molts trams.
+        self.assertLessEqual(len(trams), 3)
+        for tr in trams[:-1]:
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+
+    def test_accelerando_segmenta_i_mante_n_enter(self):
+        beats = self._beats_accelerando(100.0, 140.0, 120.0)
+        trams, _avisos = self._mapa(beats, 120.0)
+        self.assertGreaterEqual(len(trams), 3)
+        for tr in trams[:-1]:
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+        # Orgànic: no tots els trams fan la mateixa llargada.
+        lens = {round(float(t[1]) - float(t[0]), 3) for t in trams[:-1]}
+        self.assertGreater(len(lens), 1)
+        # Cobreix tota la durada.
+        self.assertAlmostEqual(float(trams[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(trams[-1][1]), 120.0, places=6)
+
+    def test_forat_de_beats_no_trenca_el_mapa(self):
+        beats = self._beats_constant(120.0, 80.0)
+        # Elimina 4 s de beats al mig (forat del tracker).
+        beats = [b for b in beats if not (30.0 <= b < 34.0)]
+        trams, _avisos = self._mapa(beats, 80.0)
+        self.assertTrue(trams)
+        self.assertAlmostEqual(float(trams[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(trams[-1][1]), 80.0, places=6)
+        for a, b in zip(trams, trams[1:]):
+            self.assertAlmostEqual(float(a[1]), float(b[0]), places=6)
+        for tr in trams[:-1]:
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+
+    def test_deriva_objectiu(self):
+        # Amb ε gran, cada tram pot ser més llarg que amb ε xicotet.
+        beats = self._beats_accelerando(100.0, 140.0, 120.0)
+        t_estricte, _ = self._mapa(beats, 120.0, eps=10.0)
+        t_lax, _ = self._mapa(beats, 120.0, eps=60.0)
+        self.assertLessEqual(len(t_lax), len(t_estricte))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1234,6 +1234,10 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         abast = getattr(dlg, "abast", lambda: "tot")()
         motor = getattr(dlg, "motor", lambda: "qm")()
         sens = getattr(dlg, "sensibilitat", lambda: 50.0)()
+        mode = getattr(dlg, "mode", lambda: "fixa")()
+        tol_ms = getattr(dlg, "tolerancia_ms", lambda: 25.0)()
+        min_c = getattr(dlg, "min_compassos", lambda: 2)()
+        max_c = getattr(dlg, "max_compassos", lambda: 24)()
         if abast == "clip" and not te_clip:
             abast = "tot"
         rang = (float(tr[0]), float(tr[1])) if abast == "clip" else None
@@ -1249,17 +1253,24 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self._atura_si_sona("detecció de tempo per trams")
         b = self.opcions.get("bpm", {})
         abast_txt = "clip seleccionat" if abast == "clip" else "tota la cançó"
-        self.registra(f"Detectant el tempo per trams ({abast_txt}; 1 BPM "
-                      f"cada {cada} compassos, motor {motor} · "
+        if mode == "adaptatiu":
+            grid_txt = (f"adaptatiu · deriva ≤ {float(tol_ms):.0f} ms · "
+                        f"{int(min_c)}–{int(max_c)} compassos")
+        else:
+            grid_txt = f"1 BPM cada {cada} compassos · fusió {tol * 100:.3f} %"
+        self.registra(f"Detectant el tempo per trams ({abast_txt}; "
+                      f"{grid_txt}, motor {motor} · "
                       f"sensibilitat {float(sens):.0f}/100, pols "
-                      f"{beat_unit}, fusió {tol * 100:.3f} %)…")
+                      f"{beat_unit})…")
         fil = FilTempoTrams(
             wav, durada, num, den, cada, tol, bpm_min=b.get("min"),
             bpm_max=b.get("max"),
             preferit=(b.get("pref_min"), b.get("pref_max")),
             beat_unit=beat_unit, parent=self, motor=motor,
             sensibilitat=float(sens), abast=abast, rang=rang, idx=idx,
-            es_ultim=es_ultim, bpm_hint=bpm_hint)
+            es_ultim=es_ultim, bpm_hint=bpm_hint, mode=mode,
+            tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
+            max_compassos=int(max_c))
         fil.feta.connect(self._tempo_trams_fet)
         fil.missatge.connect(self.registra)
         fil.finished.connect(

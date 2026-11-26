@@ -6189,7 +6189,23 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.motor(), "qm")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
+        self.assertEqual(d.mode(), "adaptatiu")
+        self.assertAlmostEqual(d.tolerancia_ms(), 25.0)
+        self.assertEqual(d.min_compassos(), 2)
+        self.assertGreaterEqual(d.max_compassos(), d.min_compassos())
         self.assertIn("180.00", d.lb_info.text())
+        d.deleteLater()
+
+    def test_mode_adaptatiu_activa_els_camps(self):
+        d = dialegs.DialegTempoPerTrams(None, durada=60.0)
+        # Adaptatiu per defecte: deriva activa, "cada" inactiu.
+        self.assertTrue(d.sp_eps.isEnabled())
+        self.assertTrue(d.sp_min.isEnabled())
+        self.assertFalse(d.sp_cada.isEnabled())
+        d.cb_mode.setCurrentIndex(d.cb_mode.findData("fixa"))
+        self.assertEqual(d.mode(), "fixa")
+        self.assertFalse(d.sp_eps.isEnabled())
+        self.assertTrue(d.sp_cada.isEnabled())
         d.deleteLater()
 
     def test_valors_al_extrem_i_fusio_acotada(self):
