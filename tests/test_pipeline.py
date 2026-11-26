@@ -1491,6 +1491,59 @@ class TestExportEstructuraIndependentDeAnalisi(unittest.TestCase):
         self.assertEqual(kw["bpm_unit"], "negra_punt")
         w.close()
 
+    def test_visor_export_directe_usa_unitat_tram0(self):
+        """`Visor.exporta()` ha de passar la unitat del tram 0."""
+        w, _s = _export_neteja_estructura___finestra(amb_estructura=False)
+        vr = w.visor_ref
+        vr.seccions = [(0.0, 3.0, "A", "A")]
+        vr.timeline.set_data(vr.acords, vr.seccions)
+        vr.aplica_tempo_trams([
+            mapa_tempo.TramMapa(0.0, 1.5, 120.0, "normal", "6/8", "",
+                                None, "negra_punt"),
+            mapa_tempo.TramMapa(1.5, 3.0, 120.0, "normal", "4/4", "",
+                                None, "corxera"),
+        ])
+        vr.timeline.select_clip("tempo", 1)
+
+        def _regen(*_a, **kw):
+            kw["manifest"].append(("acord", "x.wav", 0.0, 1.0, 1.0,
+                                   "C", "1.1"))
+            return []
+
+        with patch.object(pipeline, "regenera_wavs_acords",
+                          side_effect=_regen) as reg, \
+                patch.object(pipeline, "regenera_wavs_estructura"), \
+                patch.object(pipeline, "enriqueix_manifest",
+                             return_value=[]) as enr, \
+                patch.object(pipeline, "escriu_manifest"), \
+                patch.object(QW.QMessageBox, "information"), \
+                patch.object(QW.QMessageBox, "warning"):
+            vr.exporta()
+        self.assertEqual(reg.call_args.kwargs["beat_unit"], "negra_punt")
+        self.assertEqual(reg.call_args.kwargs["bpm_unit"], "negra_punt")
+        self.assertEqual(enr.call_args.kwargs["beat_unit"], "negra_punt")
+        w.close()
+
+    def test_visor_export_sense_seccions_usa_unitat_tram0(self):
+        w, _s = _export_neteja_estructura___finestra(amb_estructura=False)
+        vr = w.visor_ref
+        vr.seccions = []
+        vr.timeline.set_data(vr.acords, vr.seccions)
+        vr.aplica_tempo_trams([
+            mapa_tempo.TramMapa(0.0, 1.5, 120.0, "normal", "6/8", "",
+                                None, "negra_punt"),
+            mapa_tempo.TramMapa(1.5, 3.0, 120.0, "normal", "4/4", "",
+                                None, "corxera"),
+        ])
+        vr.timeline.select_clip("tempo", 1)
+        with patch.object(pipeline, "exporta_total", return_value={}) as exp, \
+                patch.object(QW.QMessageBox, "information"), \
+                patch.object(QW.QMessageBox, "warning"):
+            vr.exporta()
+        self.assertEqual(exp.call_args.kwargs["beat_unit"], "negra_punt")
+        self.assertEqual(exp.call_args.kwargs["bpm_unit"], "negra_punt")
+        w.close()
+
     def test_marca_d_analisi_off_no_treu_estructura_de_l_export(self):
         w, s = _export_neteja_estructura___finestra(amb_estructura=False)
         kw = w._prepara_export()

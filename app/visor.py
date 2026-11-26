@@ -4792,6 +4792,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             QMessageBox.warning(self, "Visor",
                                 "Primer cal tenir acords carregats o analitzats.")
             return
+        # La unitat de referència de l'export és la del tram 0, no la del
+        # clip seleccionat (igual que l'export de la Finestra).
+        unit0 = self.unitat_tram0()
         sortida = self._carpeta_acords()
         os.makedirs(sortida, exist_ok=True)
         self.csv_acords = os.path.join(sortida, "acords.csv")
@@ -4816,15 +4819,15 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                                               den=getattr(self, "beat_type", 4),
                                               mapa=getattr(self, "tempo_map",
                                                            None),
-                                              beat_unit=self.unitat_objectiu(),
-                                              bpm_unit=self.unitat_objectiu())
+                                              beat_unit=unit0,
+                                              bpm_unit=unit0)
                 pipeline.regenera_wavs_estructura(abc, sortida, 44100,
                                                   self.log,
                                                   manifest=manifest)
                 if manifest:
                     manifest = pipeline.enriqueix_manifest(
                         manifest, getattr(self, "tempo_map", None),
-                        bpm=self.bpm, beat_unit=self.unitat_objectiu())
+                        bpm=self.bpm, beat_unit=unit0)
                     pipeline.escriu_manifest(
                         os.path.join(sortida, "manifest.csv"), manifest)
             else:
@@ -4833,7 +4836,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                                        44100, self.log, tempo_fix=self.tempo_fix,
                                        amb_estructura=False,
                                        mapa_tempo=list(self.tempo_trams or []),
-                                       den=getattr(self, "beat_type", 4))
+                                       den=getattr(self, "beat_type", 4),
+                                       beat_unit=unit0, bpm_unit=unit0)
             self.log(f"exporta FET: {sortida}")
             QMessageBox.information(self, "Visor",
                                     f"Exportació feta a:\n{sortida}")

@@ -5,6 +5,11 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Export directe del visor amb la unitat del tram 0 (2026-11-26)
+- `Visor.exporta()` ja no usa la unitat del clip seleccionat: passa
+  `unitat_tram0()` a la guia, el manifest i `exporta_total()`.
+- La branca sense seccions també rep `beat_unit`/`bpm_unit` del tram 0.
+
 ### Corregit — Undo en editar l’inici de l’acord 0 (2026-11-26)
 - `_aplica_editor()` normalitza la cobertura abans de `_undo_commit()`.
 - La capçalera «N» a `0.0` ja forma part de l’estat d’undo; una segona
