@@ -5,6 +5,13 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Candaus del diàleg globals i BPM+N (2026-11-26)
+- El diàleg permet activar BPM i N alhora, com qualsevol parella de §13.10.
+- Els candaus temporals del diàleg protegeixen tot el mapa, també el veí
+  recalculat en mode mòbil.
+- Els avisos de bloqueig indiquen el clip afectat.
+- El canvi d’unitat en mode «mantenir número» respecta el candau de BPM.
+
 ### Corregit — Recalc fix del diàleg i unitat explícita (2026-11-26)
 - «Aplica N» del diàleg usa el mateix motor que Fix N de l’Editor: busca un
   compàs que conserve el BPM quan el compàs no s’ha canviat.

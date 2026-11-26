@@ -702,11 +702,12 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.bloquejos_tempo = estat
 
     def _bloquejos_tempo_errors(self, nous, antics=None, bloquejos=None,
-                                idx=None):
+                                idx=None, detall=False):
         """Camps bloquejats que canviarien en aplicar `nous` (llista buida = OK).
 
         `antics` permet excloure clips eliminats. `bloquejos`/`idx` són per als
-        candaus locals del diàleg: només comproven el clip seleccionat.
+        candaus del diàleg; sense `idx` es comprova tot el mapa. Amb `detall`
+        cada error indica també el clip afectat.
         """
         from app import mapa_tempo
         actius = (getattr(self, "bloquejos_tempo", {}) or {}
@@ -724,6 +725,14 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         def _n(tr):
             return float(tempo_map.compassos_del_clip(tr))
 
+        def _etiqueta(camp, i):
+            return f"{camp} (clip {int(i) + 1})" if detall else camp
+
+        def _afegeix(errors, camp, i):
+            text = _etiqueta(camp, i)
+            if text not in errors:
+                errors.append(text)
+
         if idx is not None:
             i = int(idx)
             if i < 0 or i >= len(vell) or i >= len(nou):
@@ -732,36 +741,35 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             errors = []
             if (actius.get("bpm")
                     and abs(float(x.bpm) - float(v.bpm)) > tol_bpm):
-                errors.append("BPM")
+                _afegeix(errors, "BPM", i)
             if (actius.get("compas")
                     and (int(x.num), int(x.den)) !=
                     (int(v.num), int(v.den))):
-                errors.append("compàs")
+                _afegeix(errors, "compàs", i)
             if actius.get("n") and abs(_n(x) - _n(v)) > tol:
-                errors.append("N")
+                _afegeix(errors, "N", i)
             return errors
 
         errors = []
-        for v in vell:
+        for i, v in enumerate(vell):
             solapats = [x for x in nou
                         if float(x.fi) > float(v.ini) + tol
                         and float(x.ini) < float(v.fi) - tol]
             if not solapats:
-                if actius.get("n") and "N" not in errors:
-                    errors.append("N")
+                if actius.get("n"):
+                    _afegeix(errors, "N", i)
                 continue
             if actius.get("bpm") and any(
                     abs(float(x.bpm) - float(v.bpm)) > tol_bpm
-                    for x in solapats) and "BPM" not in errors:
-                errors.append("BPM")
+                    for x in solapats):
+                _afegeix(errors, "BPM", i)
             if actius.get("compas") and any(
                     (int(x.num), int(x.den)) != (int(v.num), int(v.den))
-                    for x in solapats) and "compàs" not in errors:
-                errors.append("compàs")
+                    for x in solapats):
+                _afegeix(errors, "compàs", i)
             if actius.get("n") and any(
-                    abs(_n(x) - _n(v)) > tol for x in solapats
-                    ) and "N" not in errors:
-                errors.append("N")
+                    abs(_n(x) - _n(v)) > tol for x in solapats):
+                _afegeix(errors, "N", i)
         return errors
 
     def set_snap(self, on=None, divisio=None):

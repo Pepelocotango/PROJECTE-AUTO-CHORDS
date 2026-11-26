@@ -2001,14 +2001,15 @@ class TestDialegTramTempo(_dialegs___Base):
         d.chk_lock_bpm.setChecked(False)
         self.assertTrue(d.chk_lock_n.isEnabled())
 
-    def test_bpm_i_n_no_es_poden_bloquejar_alhora(self):
+    def test_bpm_i_n_es_poden_bloquejar_alhora(self):
         d = dialegs.DialegTramTempo(
             None, inici=0.0, bpm=120.0, num=4, den=4,
             n_actual=8, durada=16.582354)
         d.chk_lock_bpm.setChecked(True)
         d.chk_lock_n.setChecked(True)
-        self.assertFalse(d.chk_lock_n.isChecked())
-        self.assertFalse(d.chk_lock_n.isEnabled())
+        self.assertTrue(d.chk_lock_bpm.isChecked())
+        self.assertTrue(d.chk_lock_n.isChecked())
+        self.assertFalse(d.chk_lock_compas.isEnabled())
 
     def test_camps_bloquejats_no_es_poden_aplicar(self):
         d = dialegs.DialegTramTempo(
@@ -7150,6 +7151,52 @@ class TestAncoratgesFinestra(unittest.TestCase):
         with patch.object(dialegs, "DialegTramTempo", _Dlg),                 patch.object(QW.QMessageBox, "warning"):
             vr._on_tempo_edit(1)
         self.assertEqual([tuple(t) for t in vr.tempo_trams], trams)
+
+    def test_dialeg_candau_n_protegeix_el_vei_mobil(self):
+        """El candau N del diàleg també bloqueja el veí recalculat."""
+        vr = self.w.visor_ref
+        trams = [(0.0, 10.0, 120.0, 4, 4),
+                 (10.0, 30.0, 96.0, 4, 4),
+                 (30.0, 60.0, 120.0, 4, 4)]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+
+        class _Dlg(dialegs.DialegTramTempo):
+            def exec_(self):
+                self.chk_lock_n.setChecked(True)
+                self.rb_mobil.setChecked(True)
+                self.ed_compas.setText("7/8")
+                self.b_aplica_compas.click()
+                self.reject()
+                return QW.QDialog.Rejected
+
+        with patch.object(dialegs, "DialegTramTempo", _Dlg),                 patch.object(QW.QMessageBox, "warning") as warning:
+            vr._on_tempo_edit(1)
+        self.assertEqual([tuple(t) for t in vr.tempo_trams], trams)
+        self.assertTrue(warning.called)
+        self.assertIn("clip 3", str(warning.call_args))
+
+    def test_dialeg_candau_bpm_protegeix_el_canvi_d_unitat(self):
+        """Mantenir número canvia el BPM intern; el candau BPM ho ha de vedar."""
+        vr = self.w.visor_ref
+        trams = [(0.0, 10.0, 120.0, 4, 4),
+                 (10.0, 30.0, 120.0, 4, 4),
+                 (30.0, 60.0, 120.0, 4, 4)]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+
+        class _Dlg(dialegs.DialegTramTempo):
+            def exec_(self):
+                self.chk_lock_bpm.setChecked(True)
+                i = self.panell_unitat.cb_unitat.findData("blanca")
+                self.panell_unitat.cb_unitat.setCurrentIndex(i)
+                self.panell_unitat.rb_numero.setChecked(True)
+                self.b_aplica_unitat.click()
+                self.reject()
+                return QW.QDialog.Rejected
+
+        with patch.object(dialegs, "DialegTramTempo", _Dlg),                 patch.object(QW.QMessageBox, "warning") as warning:
+            vr._on_tempo_edit(1)
+        self.assertEqual([tuple(t) for t in vr.tempo_trams], trams)
+        self.assertTrue(warning.called)
 
     def test_dialeg_mobil_mou_la_fi_i_recalcula_el_vei(self):
         vr = self.w.visor_ref

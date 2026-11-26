@@ -145,8 +145,9 @@ QCheckBox::indicator:disabled {{
             "compàs escrit; si no, busca un compàs que conserve el BPM.")
         lay_metric.addLayout(lay_aplica)
         self.ajuda = QLabel(
-            "Els candaus protegeixen els camps; si una operació els canvia, "
-            "es rebutja. Les operacions +1/−1/×2/÷2 no mouen fronteres.")
+            "Els candaus protegeixen els camps a tot el mapa, també els veïns "
+            "recalculats en mòbil; si una operació els canvia, es rebutja. "
+            "Les operacions +1/−1/×2/÷2 no mouen fronteres.")
         self.ajuda.setWordWrap(True)
         self.ajuda.setObjectName("secundari")
         lay_metric.addWidget(self.ajuda)
@@ -520,24 +521,9 @@ QCheckBox::indicator:disabled {{
             canviada.blockSignals(True)
             canviada.setChecked(False)
             canviada.blockSignals(False)
-        # BPM+N no té motor compartit per derivar el compàs: no es poden
-        # bloquejar alhora.
-        if self.chk_lock_bpm.isChecked() and self.chk_lock_n.isChecked():
-            if canviada in (self.chk_lock_bpm, self.chk_lock_n):
-                canviada.blockSignals(True)
-                canviada.setChecked(False)
-                canviada.blockSignals(False)
-            else:
-                self.chk_lock_n.blockSignals(True)
-                self.chk_lock_n.setChecked(False)
-                self.chk_lock_n.blockSignals(False)
         n_actius = sum(c.isChecked() for c in caselles)
         for c in caselles:
             c.setEnabled(n_actius < 2 or c.isChecked())
-        if self.chk_lock_bpm.isChecked():
-            self.chk_lock_n.setEnabled(False)
-        if self.chk_lock_n.isChecked():
-            self.chk_lock_bpm.setEnabled(False)
         self.sp_bpm.setEnabled(not self.chk_lock_bpm.isChecked())
         self.ed_compas.setEnabled(not self.chk_lock_compas.isChecked())
         n_ok = (self._n_actual is not None and self._durada > 0)

@@ -835,15 +835,14 @@ class TempoMixin:
         if not nous:
             return False
         if not ignora_bloquejos:
-            # Els candaus globals sempre manen; els locals del diàleg
-            # s'hi sumen i només vigilen el clip seleccionat.
-            errors = self._bloquejos_tempo_errors(nous, antics=antics)
+            # Els candaus globals sempre manen; els temporals del diàleg
+            # s'hi sumen i, com la regla, vigilen tot el mapa.
+            errors = self._bloquejos_tempo_errors(
+                nous, antics=antics, detall=True)
             local = getattr(self, "_bloquejos_tempo_dialog", None)
             if local is not None:
-                bloquejos, idx_local = local
                 for err in self._bloquejos_tempo_errors(
-                        nous, antics=antics, bloquejos=bloquejos,
-                        idx=idx_local):
+                        nous, antics=antics, bloquejos=local, detall=True):
                     if err not in errors:
                         errors.append(err)
             if errors:
@@ -1086,7 +1085,7 @@ class TempoMixin:
             abans_trams = [tuple(t) for t in (self.tempo_trams or [])]
             actius = dict(locks or {})
             self._bloquejos_tempo_dialog = (
-                (actius, idx) if any(actius.values()) else None)
+                actius if any(actius.values()) else None)
             if amb_undo:
                 self._undo_marca()
             try:
@@ -1228,7 +1227,9 @@ class TempoMixin:
                     " ".join(avisos) or "No s'ha pogut canviar el tipus.")
 
         def _on_unitat(unit, mode):
-            ok = bool(self.canvia_unitat_tram(idx, unit, mode))
+            ok, avisos, _canviat = _executa(
+                lambda: self.canvia_unitat_tram(idx, unit, mode),
+                dlg.locks(), amb_undo=False)
             if ok:
                 aplicat["ok"] = True
                 tr = self._trams_map()[idx]
@@ -1238,7 +1239,8 @@ class TempoMixin:
             else:
                 QMessageBox.warning(
                     dlg, "Unitat de pols",
-                    "No s'ha pogut canviar la unitat; no s'ha tocat res.")
+                    " ".join(avisos)
+                    or "No s'ha pogut canviar la unitat; no s'ha tocat res.")
             return ok
 
         dlg.campRequested.connect(_on_camp)
