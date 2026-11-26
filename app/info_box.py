@@ -3,6 +3,7 @@
 Extret de `app/main.py`. `InfoBoxMixin` assumeix que la classe que l'hereta
 té `info_box`, `_info_timer`, `_info_*` i `visor_ref` (o `getattr` amb defecte).
 """
+from PyQt5 import sip
 from PyQt5.QtCore import QEvent
 from PyQt5.QtGui import QCursor
 from PyQt5.QtWidgets import (
@@ -384,18 +385,35 @@ class InfoDialogMixin:
                         lbl.setToolTip(tip)
 
     def eventFilter(self, obj, ev):
+        # El filtre viu a l'aplicació i pot arribar després que el diàleg
+        # (objecte C++) s'haja destruït: no tocar `super()` en eixe cas.
+        if sip.isdeleted(self):
+            return False
         if ev.type() == QEvent.ToolTip:
             QToolTip.hideText()
             ev.ignore()
             return True
-        return super().eventFilter(obj, ev)
+        try:
+            return super().eventFilter(obj, ev)
+        except RuntimeError:
+            return False
 
     def showEvent(self, event):
         try:
             self._sincronitza_tooltips_form()
             app = QApplication.instance()
             if app is not None:
+                app.removeEventFilter(self)
                 app.installEventFilter(self)
         except Exception:  # noqa: BLE001
             pass
         super().showEvent(event)
+
+    def hideEvent(self, event):
+        app = QApplication.instance()
+        if app is not None:
+            try:
+                app.removeEventFilter(self)
+            except RuntimeError:
+                pass
+        super().hideEvent(event)

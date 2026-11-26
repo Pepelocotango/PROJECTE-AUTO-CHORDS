@@ -5,6 +5,10 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Informació de hover centralitzada a la caixa d'informació (2026-11-26)
+- Tota l'ajuda que surt en passar el ratolí per sobre d'un control o zona (tant de la finestra principal com dels diàlegs emergents) es mostra únicament a `info_box`.
+- Es bloquegen globalment els tooltips flotants de Qt (`QEvent.ToolTip`) i s'elimina la línia d'ajuda de hover incrustada als diàlegs (`InfoDialogMixin` i `DialegTramTempo`).
+
 ### Afegit — Anotacions de text als marcadors (2026-11-26)
 - Cada marcador pot portar un **text** editable des de la taula de marcadors
   (columna «Text») i **visible al visor** al costat del banderí.
