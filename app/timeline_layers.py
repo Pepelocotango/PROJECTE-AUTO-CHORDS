@@ -947,10 +947,12 @@ class MarcadorsLayer(QGraphicsObject):
         out = []
         for m in (marques or ()):
             if isinstance(m, (tuple, list)):
-                t, tipus = m[0], (m[1] if len(m) > 1 else "seccio")
+                t = m[0]
+                tipus = m[1] if len(m) > 1 else "seccio"
+                text = m[2] if len(m) > 2 else ""
             else:
-                t, tipus = m, "seccio"
-            out.append((float(t), tipus))
+                t, tipus, text = m, "seccio", ""
+            out.append((float(t), tipus, str(text or "")))
         self._marques = out
         self.update()
 
@@ -961,9 +963,10 @@ class MarcadorsLayer(QGraphicsObject):
         anar el ratolí. Retorna `True` si el marcador existia.
         """
         old_t = float(old_t)
-        for i, (t, tipus) in enumerate(self._marques):
-            if abs(float(t) - old_t) <= 1e-6:
-                self._marques[i] = (float(new_t), tipus)
+        for i, m in enumerate(self._marques):
+            if abs(float(m[0]) - old_t) <= 1e-6:
+                self._marques[i] = (float(new_t), m[1],
+                                    m[2] if len(m) > 2 else "")
                 self.update()
                 return True
         return False
@@ -987,7 +990,9 @@ class MarcadorsLayer(QGraphicsObject):
             return
         painter.setRenderHint(QPainter.Antialiasing, False)
         for m in self._marques:
-            t, tipus = (m[0], m[1]) if isinstance(m, tuple) else (float(m), "seccio")
+            t = m[0]
+            tipus = m[1]
+            text = m[2] if len(m) > 2 else ""
             if tipus == "compas":
                 color = "#4da6e8"
             elif tipus == "marcador":
@@ -1019,3 +1024,12 @@ class MarcadorsLayer(QGraphicsObject):
                     "final_analisi": "Final anàlisi",
                 }[tipus]
                 painter.drawText(QPointF(x + 9, 11), etiqueta)
+            if text:
+                painter.setPen(QPen(QColor(color), 1))
+                painter.setFont(QFont("Sans Serif", 8))
+                y = 20 if tipus in ("inici", "final", "inici_analisi",
+                                    "final_analisi") else 11
+                fm = painter.fontMetrics()
+                painter.drawText(
+                    QPointF(x + 9, y),
+                    fm.elidedText(text, Qt.ElideRight, 220))

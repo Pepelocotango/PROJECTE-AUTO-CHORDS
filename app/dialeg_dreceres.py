@@ -33,11 +33,15 @@ class DialegDreceres(InfoDialogMixin, QDialog):
         fila.addWidget(QLabel("Cerca:"))
         self.ed_cerca = QLineEdit()
         self.ed_cerca.setPlaceholderText("Filtra per acció o grup…")
+        self.ed_cerca.setToolTip("Filtra la taula de dreceres per acció o grup.")
         self.ed_cerca.textChanged.connect(self._filtra)
         fila.addWidget(self.ed_cerca, 1)
         lay.addLayout(fila)
 
         self.taula = QTableWidget(len(self._entrades), 3, self)
+        self.taula.setToolTip(
+            "Clica una casella de la columna «Drecera» i prem la nova "
+            "combinació de tecles.")
         self.taula.setHorizontalHeaderLabels(
             ["Acció", "Drecera", "Grup"])
         self.taula.verticalHeader().setVisible(False)
@@ -73,10 +77,15 @@ class DialegDreceres(InfoDialogMixin, QDialog):
 
         peu = QHBoxLayout()
         self.b_esborra = QPushButton("Esborra la seleccionada")
+        self.b_esborra.setToolTip("Deixa l'acció seleccionada sense drecera.")
         self.b_esborra.clicked.connect(self._esborra_seleccionada)
         self.b_restaura = QPushButton("Restaura la seleccionada")
+        self.b_restaura.setToolTip(
+            "Torna l'acció seleccionada a la seua drecera per defecte.")
         self.b_restaura.clicked.connect(self._restaura_seleccionada)
         self.b_restaura_tot = QPushButton("Restaura totes")
+        self.b_restaura_tot.setToolTip(
+            "Torna totes les dreceres als valors per defecte.")
         self.b_restaura_tot.clicked.connect(self._restaura_totes)
         peu.addWidget(self.b_esborra)
         peu.addWidget(self.b_restaura)
@@ -87,6 +96,10 @@ class DialegDreceres(InfoDialogMixin, QDialog):
         botons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         botons.button(QDialogButtonBox.Ok).setText("Desa")
+        botons.button(QDialogButtonBox.Ok).setToolTip(
+            "Comprova que no hi hagi conflictes i desa les dreceres.")
+        botons.button(QDialogButtonBox.Cancel).setToolTip(
+            "Cancel·la i tanca sense desar els canvis.")
         botons.accepted.connect(self.accept)
         botons.rejected.connect(self.reject)
         lay.addWidget(botons)

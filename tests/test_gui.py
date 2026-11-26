@@ -2869,6 +2869,41 @@ class TestInfoBoxConsells(unittest.TestCase):
         self.assertIn("hola", w.info_box.toPlainText())
         w.close()
 
+    def test_hover_centralitzat_a_info_box_sense_tooltips_flotants(self):
+        """Els tooltips flotants s'intercepten i el hover dels diàlegs va a info_box."""
+        from PyQt5.QtCore import QEvent, QPoint
+        from PyQt5.QtGui import QHelpEvent
+        w = _info_box_consells___finestra()
+        w._info_timer.stop()
+        dlg = dialegs.DialegTramTempo(
+            w, inici=0.0, bpm=120.0, num=4, den=4, durada=4.0, n_actual=2.0)
+        try:
+            dlg.show()
+            QApplication.processEvents()
+            # Cap línia de hover incrustada al diàleg.
+            self.assertIsNone(dlg._info_dialog_label)
+            self.assertFalse(dlg.ajuda.isVisible())
+            # Els QEvent.ToolTip s'intercepten tant a la finestra com al diàleg.
+            ev = QHelpEvent(QEvent.ToolTip, QPoint(2, 2), QPoint(10, 10))
+            self.assertTrue(w.eventFilter(w.b_exec, ev))
+            self.assertTrue(dlg.eventFilter(dlg.b_mes1, ev))
+            # El hover sobre controls i etiquetes del diàleg es mostra a info_box.
+            w._actualitza_info_widget(dlg.b_mes1)
+            txt = w.info_box.toPlainText()
+            self.assertIn("+1 compàs", txt)
+            self.assertIn("Afegeix 1 compàs", txt)
+            w._actualitza_info_widget(dlg._lbl_bpm)
+            txt_lbl = w.info_box.toPlainText()
+            self.assertIn("BPM (negra):", txt_lbl)
+            self.assertIn("BPM del clip en la unitat activa", txt_lbl)
+            w._actualitza_info_widget(dlg.sp_bpm)
+            txt_spin = w.info_box.toPlainText()
+            self.assertIn("BPM (negra):", txt_spin)
+            self.assertNotIn("120", txt_spin)
+        finally:
+            dlg.close()
+            w.close()
+
 # ══════════════════════════════════════════════════════════════════════════
 # ORIGEN: test_loop_boto.py
 # ══════════════════════════════════════════════════════════════════════════
@@ -4342,6 +4377,7 @@ class TestArrossegaMarcadorsVisor(unittest.TestCase):
             self.wav, None, None, 120, 4, sortida=self.sortida)
         self.v.marcadors = [1.0, 6.0]
         self.v.marcador_tipus = {1.0: "seccio", 6.0: "marcador"}
+        self.v.marcador_text = {1.0: "Hola", 6.0: "Outro"}
         self.v._pinta_marcadors()
         self.v._undo_base = self.v._estat_complet()
         self.tl = self.v.timeline
@@ -4381,15 +4417,33 @@ class TestArrossegaMarcadorsVisor(unittest.TestCase):
         self.assertAlmostEqual(nou, 3.0, delta=0.1)
         self.assertEqual(self.v.marcador_tipus[nou], "seccio")
         self.assertEqual(self.v.marcador_tipus[6.0], "marcador")
+        self.assertEqual(self.v.marcador_text[nou], "Hola")
         self.assertNotIn(1.0, self.v.marcadors)
         tipus_csv = pipeline.llegeix_marcadors_tipus(self.sortida)
         self.assertEqual(tipus_csv[round(nou, 6)], "seccio")
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(self.sortida)[round(nou, 6)],
+            "Hola")
         self.assertEqual(len(self.v._undo_stack), 1)
         self.v.undo()
         self.assertEqual(self.v.marcadors, [1.0, 6.0])
         self.assertEqual(self.v.marcador_tipus[1.0], "seccio")
+        self.assertEqual(self.v.marcador_text[1.0], "Hola")
         self.assertEqual(
             pipeline.llegeix_marcadors_tipus(self.sortida)[1.0], "seccio")
+
+    def test_edita_text_des_de_la_taula(self):
+        self.v._omple_llista_marcadors()
+        it = self.v.llista_marcadors.item(0, 2)
+        self.assertIsNotNone(it)
+        it.setText("Anotació nova")
+        self.assertEqual(self.v.marcador_text[1.0], "Anotació nova")
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(self.sortida)[1.0],
+            "Anotació nova")
+        # Buidar el text l'esborra.
+        it.setText("")
+        self.assertNotIn(1.0, self.v.marcador_text)
 
     def test_snap_graella_en_deixar_anar(self):
         self.tl.set_snap(True, "negra")
@@ -6196,16 +6250,25 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertIn("180.00", d.lb_info.text())
         d.deleteLater()
 
-    def test_mode_adaptatiu_activa_els_camps(self):
+    def test_totes_les_opcions_son_modificables(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
-        # Adaptatiu per defecte: deriva activa, "cada" inactiu.
-        self.assertTrue(d.sp_eps.isEnabled())
-        self.assertTrue(d.sp_min.isEnabled())
-        self.assertFalse(d.sp_cada.isEnabled())
+        for w in (d.sp_sens, d.sp_eps, d.sp_min, d.sp_max, d.sp_cada,
+                  d.sp_tol):
+            self.assertTrue(w.isEnabled())
+        d.sp_sens.setValue(80)
+        self.assertAlmostEqual(d.sensibilitat(), 80.0)
+        d.sp_eps.setValue(60)
+        self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
+        d.sp_min.setValue(10)
+        self.assertEqual(d.min_compassos(), 10)
+        self.assertGreaterEqual(d.max_compassos(), 10)
+        d.sp_cada.setValue(8)
+        self.assertEqual(d.valors()[0], 8)
+        d.sp_tol.setValue(5)
+        self.assertAlmostEqual(d.valors()[1], 0.00005, places=9)
+        self.assertEqual(d.mode(), "adaptatiu")
         d.cb_mode.setCurrentIndex(d.cb_mode.findData("fixa"))
         self.assertEqual(d.mode(), "fixa")
-        self.assertFalse(d.sp_eps.isEnabled())
-        self.assertTrue(d.sp_cada.isEnabled())
         d.deleteLater()
 
     def test_valors_al_extrem_i_fusio_acotada(self):

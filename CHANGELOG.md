@@ -5,6 +5,22 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Anotacions de text als marcadors (2026-11-26)
+- Cada marcador pot portar un **text** editable des de la taula de marcadors
+  (columna «Text») i **visible al visor** al costat del banderí.
+- `marcadors.csv` passa a `t_s,tipus,text`; els CSV antics de dues columnes
+  segueixen llegint-se (text buit).
+- El text es desa, s'exporta amb els marcadors, es mou amb el marcador i entra
+  a l'undo/refer.
+
+### Canviat — Diàleg de tempo per trams: sliders i espai fix (2026-11-26)
+- Les opcions numèriques (sensibilitat, deriva, mín/màx de compassos, cada N
+  compassos i fusió) ara són **sliders** amb el valor visible.
+- Totes les opcions es poden modificar en qualsevol mode; les que no apliquen
+  al mode triat ho indiquen al tooltip.
+- L'espai d'informació sota «Cancel·la / Detecta» té **alçada fixa**: la
+  finestra ja no es redimensiona en obrir-se amb o sense clip seleccionat.
+
 ### Canviat — QM amb compassos i ancoratge a downbeats (2026-11-26)
 - El motor de beats del diàleg té ara tres opcions: **Queen Mary (beats +
   compassos)** —per defecte—, Queen Mary (només beats) i Nostre.

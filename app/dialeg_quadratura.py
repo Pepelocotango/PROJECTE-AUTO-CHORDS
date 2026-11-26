@@ -182,6 +182,9 @@ class DialegQuadratura(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_k.setValue(1)
         self.sp_k.setToolTip("Compassos de cua després del temps fort final.")
         b = QPushButton("Deixa K compassos després del fort")
+        b.setToolTip(
+            "Fixa la cua final a exactament K compassos després de l'inici "
+            "de la cua.")
         b.clicked.connect(self._posa_k)
         fila.addWidget(self.sp_k)
         fila.addWidget(b)
@@ -201,7 +204,11 @@ class DialegQuadratura(InfoDialogMixin, GeometriaMixin, QDialog):
         self.botons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.botons.button(QDialogButtonBox.Ok).setText("Aplica l'ajust")
+        self.botons.button(QDialogButtonBox.Ok).setToolTip(
+            "Aplica l'ajust d'extrems a la còpia WAV i sincronitza el model.")
         self.botons.button(QDialogButtonBox.Cancel).setText("Cancel·la")
+        self.botons.button(QDialogButtonBox.Cancel).setToolTip(
+            "Cancel·la i tanca sense modificar la WAV ni el model.")
         self.botons.accepted.connect(self.accept)
         self.botons.rejected.connect(self.reject)
         lay.addWidget(self.botons)

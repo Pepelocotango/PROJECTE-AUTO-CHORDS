@@ -3,6 +3,7 @@
 Extret de `app/pipeline.py`: lectura/escriptura de `mapa_tempo.csv` i
 `marcadors.csv`. Depén de `pipeline_io` per a l'escriptura atòmica.
 """
+import csv
 import os
 
 from . import mapa_tempo, tempo_map
@@ -45,67 +46,78 @@ def desa_marcadors(carpeta, marques):
 
 
 def _escriu_marcadors(f, marques):
-    # Format nou (Fase 4): `t_s,tipus` (compas | seccio | marcador | inici | final).
-    f.write("t_s,tipus\n")
+    # `t_s,tipus,text`; `text` és opcional (l'exportació el conserva).
+    w = csv.writer(f, lineterminator="\n")
+    w.writerow(("t_s", "tipus", "text"))
     for item in marques or ():
         if isinstance(item, (tuple, list)):
-            t, tipus = item[0], item[1] if len(item) > 1 else "seccio"
+            t = item[0]
+            tipus = item[1] if len(item) > 1 else "seccio"
+            text = item[2] if len(item) > 2 else ""
         else:
-            t, tipus = item, "seccio"
-        f.write(f"{float(t):.6f},{tipus}\n")
+            t, tipus, text = item, "seccio", ""
+        w.writerow((f"{float(t):.6f}", str(tipus or "seccio"),
+                    str(text or "")))
 
 
-def llegeix_marcadors(carpeta, durada=0.0):
-    """Llig els marcadors del projecte (llista de temps en segons).
+TIPUS_MARCADOR = ("compas", "seccio", "marcador", "inici", "final",
+                  "inici_analisi", "final_analisi")
 
-    Manté la signatura antiga (llista de floats) per compatibilitat. Els tipus
-    es lliguen amb `llegeix_marcadors_tipus`.
-    """
-    from app import marcadors as _m
+
+def _files_marcadors(carpeta):
+    """Files vàlides de `marcadors.csv` (llistes de camps, sense capçalera)."""
     if not carpeta:
         return []
     ruta = os.path.join(str(carpeta), NOM_MARCADORS)
     out = []
     try:
-        with open(ruta, encoding="utf-8") as f:
-            for linia in f:
-                parts = linia.strip().split(",")
-                text = parts[0]
-                if not text or text.lower().startswith("t_"):
+        with open(ruta, encoding="utf-8", newline="") as f:
+            for parts in csv.reader(f):
+                if not parts or not parts[0].strip():
+                    continue
+                if parts[0].strip().lower().startswith("t_"):
                     continue
                 try:
-                    out.append(float(text))
+                    float(parts[0])
                 except ValueError:
                     continue
+                out.append(parts)
     except OSError:
         return []
+    return out
+
+
+def llegeix_marcadors(carpeta, durada=0.0):
+    """Llig els marcadors del projecte (llista de temps en segons).
+
+    Manté la signatura antiga (llista de floats). Els tipus i els textos es
+    lliguen amb `llegeix_marcadors_tipus` i `llegeix_marcadors_text`.
+    """
+    from app import marcadors as _m
+    out = [float(p[0]) for p in _files_marcadors(carpeta)]
     return _m.normalitza_marcadors(out, float(durada or 1e9))
 
 
 def llegeix_marcadors_tipus(carpeta):
     """Llig el mapa temps→tipus dels marcadors (buit si no n'hi ha)."""
-    if not carpeta:
-        return {}
-    ruta = os.path.join(str(carpeta), NOM_MARCADORS)
     out = {}
-    try:
-        with open(ruta, encoding="utf-8") as f:
-            for linia in f:
-                parts = linia.strip().split(",")
-                if not parts or parts[0].lower().startswith("t_"):
-                    continue
-                try:
-                    t = float(parts[0])
-                except ValueError:
-                    continue
-                tipus = parts[1].strip() if len(parts) > 1 else "seccio"
-                if tipus not in ("compas", "seccio", "marcador",
-                                 "inici", "final", "inici_analisi",
-                                 "final_analisi"):
-                    tipus = "marcador"
-                out[round(t, 6)] = tipus
-    except OSError:
-        return {}
+    for parts in _files_marcadors(carpeta):
+        t = float(parts[0])
+        tipus = parts[1].strip() if len(parts) > 1 else "seccio"
+        if tipus not in TIPUS_MARCADOR:
+            tipus = "marcador"
+        out[round(t, 6)] = tipus
+    return out
+
+
+def llegeix_marcadors_text(carpeta):
+    """Llig el mapa temps→text dels marcadors (només els que tenen text)."""
+    out = {}
+    for parts in _files_marcadors(carpeta):
+        t = float(parts[0])
+        text = parts[2].strip() if len(parts) > 2 else ""
+        if text:
+            out[round(t, 6)] = text
     return out
 
 

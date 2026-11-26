@@ -1,7 +1,8 @@
 """Diàleg de detecció de tempo per trams."""
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QLabel, QSpinBox, QVBoxLayout,
+    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
+    QSlider, QVBoxLayout, QWidget,
 )
 
 from app import bpm_unit
@@ -16,15 +17,16 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     una línia de compàs. Els veïns amb un BPM quasi igual es fusionen.
 
     L'usuari tria l'**abast** (tota la cançó o només el clip de tempo
-    seleccionat) i el **motor** de beats (Queen Mary o l'intern), amb la
-    sensibilitat del detector.
+    seleccionat) i el **motor** de beats (Queen Mary amb compassos, només
+    beats, o l'intern), amb la sensibilitat del detector.
     """
 
     def __init__(self, parent, durada=0.0, num=4, den=4, cada=4,
                  tolerancia=0.01, unit=None, te_clip=False, clip_info=None):
         super().__init__(parent)
         self.setWindowTitle("Detecta el tempo per trams")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(520)
+        self.setSizeGripEnabled(False)
         lay = QVBoxLayout(self)
         exp = QLabel(
             "Analitza els temps de la cançó i crea un tram de BPM cada pocs "
@@ -54,14 +56,16 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             "els compassos comptant; «nostre» és el motor intern, més ràpid.")
         form.addRow("Motor de beats:", self.cb_motor)
 
-        self.sp_sens = QSpinBox()
+        self.sp_sens = QSlider(Qt.Horizontal)
         self.sp_sens.setRange(0, 100)
         self.sp_sens.setValue(50)
-        self.sp_sens.setSuffix(" / 100")
         self.sp_sens.setToolTip(
             "Sensibilitat del detector: 0 = estable (menys canvis de tempo), "
             "100 = flexible (accepta més variació).")
-        form.addRow("Sensibilitat:", self.sp_sens)
+        self.lb_sens = QLabel("50 / 100")
+        self.sp_sens.valueChanged.connect(
+            lambda v: self.lb_sens.setText(f"{v} / 100"))
+        form.addRow("Sensibilitat:", self._fila(self.sp_sens, self.lb_sens))
 
         self.cb_mode = QComboBox()
         self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
@@ -72,53 +76,70 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             "graella fixa mesura un BPM cada N compassos.")
         form.addRow("Mode:", self.cb_mode)
 
-        self.sp_eps = QSpinBox()
+        self.sp_eps = QSlider(Qt.Horizontal)
         self.sp_eps.setRange(5, 200)
         self.sp_eps.setValue(25)
-        self.sp_eps.setSuffix(" ms")
         self.sp_eps.setToolTip(
-            "Deriva màxima permesa dins d'un tram (desviació dels beats "
-            "respecte del BPM constant del tram). 25 ms és un bon equilibri.")
-        form.addRow("Deriva màxima per tram:", self.sp_eps)
+            "Deriva màxima permesa dins d'un tram (només en mode adaptatiu). "
+            "25 ms és un bon equilibri.")
+        self.lb_eps = QLabel("25 ms")
+        self.sp_eps.valueChanged.connect(
+            lambda v: self.lb_eps.setText(f"{v} ms"))
+        form.addRow("Deriva màxima per tram:",
+                    self._fila(self.sp_eps, self.lb_eps))
 
-        self.sp_min = QSpinBox()
+        self.sp_min = QSlider(Qt.Horizontal)
         self.sp_min.setRange(1, 32)
         self.sp_min.setValue(2)
-        self.sp_min.setSuffix(" compassos")
         self.sp_min.setToolTip(
-            "Cap tram no serà més curt que estos compassos (evita "
-            "micro-trams per jitter del detector).")
-        form.addRow("Mínim de compassos per tram:", self.sp_min)
+            "Cap tram no serà més curt que estos compassos (només en mode "
+            "adaptatiu; evita micro-trams per jitter del detector).")
+        self.lb_min = QLabel("2 compassos")
+        self.sp_min.valueChanged.connect(self._min_canviat)
+        self.sp_min.valueChanged.connect(
+            lambda v: self.lb_min.setText(f"{v} compassos"))
+        form.addRow("Mínim de compassos per tram:",
+                    self._fila(self.sp_min, self.lb_min))
 
-        self.sp_max = QSpinBox()
+        self.sp_max = QSlider(Qt.Horizontal)
         self.sp_max.setRange(1, 64)
         self.sp_max.setValue(32)
-        self.sp_max.setSuffix(" compassos")
         self.sp_max.setToolTip(
             "Cap tram no serà més llarg que estos compassos, encara que la "
-            "deriva permeta allargar-lo més.")
-        form.addRow("Màxim de compassos per tram:", self.sp_max)
+            "deriva permeta allargar-lo més (només en mode adaptatiu).")
+        self.lb_max = QLabel("32 compassos")
+        self.sp_max.valueChanged.connect(self._max_canviat)
+        self.sp_max.valueChanged.connect(
+            lambda v: self.lb_max.setText(f"{v} compassos"))
+        form.addRow("Màxim de compassos per tram:",
+                    self._fila(self.sp_max, self.lb_max))
 
-        self.sp_cada = QSpinBox()
+        self.sp_cada = QSlider(Qt.Horizontal)
         self.sp_cada.setRange(1, 64)
         self.sp_cada.setValue(max(1, int(cada)))
-        self.sp_cada.setSuffix(" compassos")
         self.sp_cada.setToolTip(
             "Cada quants compassos es mesura un BPM nou (només en graella "
             "fixa). 4 és un bon equilibri entre precisió i nombre de trams.")
-        form.addRow("Nova mesura cada:", self.sp_cada)
+        self.lb_cada = QLabel(f"{max(1, int(cada))} compassos")
+        self.sp_cada.valueChanged.connect(
+            lambda v: self.lb_cada.setText(f"{v} compassos"))
+        form.addRow("Nova mesura cada:",
+                    self._fila(self.sp_cada, self.lb_cada))
 
-        self.sp_tol = QDoubleSpinBox()
-        self.sp_tol.setRange(0.0, 0.01)
-        self.sp_tol.setDecimals(3)
-        self.sp_tol.setSingleStep(0.001)
-        self.sp_tol.setValue(self._pct(float(tolerancia)))
-        self.sp_tol.setSuffix(" %")
+        # Fusió: 0–10 (xifra en mil·lèsimes de %, màxim 0,010 %).
+        self.sp_tol = QSlider(Qt.Horizontal)
+        self.sp_tol.setRange(0, 10)
+        _tol_v = self._tol_slider(tolerancia)
+        self.sp_tol.setValue(_tol_v)
         self.sp_tol.setToolTip(
             "Els trams veïns amb menys diferència de BPM es fusionen en un de "
-            "sol. Per defecte 0,01 %: pràcticament només fusiona el que és "
-            "idèntic i evita col·lapsar el mapa (2 % fusionava gairebé tot).")
-        form.addRow("Fusiona si el BPM difereix menys de:", self.sp_tol)
+            "sol (només en graella fixa). Per defecte 0,010 %: pràcticament "
+            "només fusiona el que és idèntic.")
+        self.lb_tol = QLabel(f"{_tol_v / 1000.0:.3f} %")
+        self.sp_tol.valueChanged.connect(
+            lambda v: self.lb_tol.setText(f"{v / 1000.0:.3f} %"))
+        form.addRow("Fusiona si el BPM difereix menys de:",
+                    self._fila(self.sp_tol, self.lb_tol))
 
         self.cb_unitat = QComboBox()
         self.cb_unitat.setToolTip(
@@ -137,25 +158,6 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             self.cb_unitat.setCurrentIndex(_idx)
         form.addRow("Pols que segueix el detector:", self.cb_unitat)
         lay.addLayout(form)
-        self.cb_mode.currentIndexChanged.connect(self._actualitza)
-        self._actualitza()
-
-        self.lb_info = QLabel(
-            f"Durada del tema: {float(durada):.2f}s · compàs {int(num)}/"
-            f"{int(den)}")
-        self.lb_info.setObjectName("secundari")
-        lay.addWidget(self.lb_info)
-        if te_clip:
-            info = clip_info or {}
-            if "ini" in info and "fi" in info:
-                self.lb_clip = QLabel(
-                    f"Clip seleccionat: {float(info['ini']):.2f}–"
-                    f"{float(info['fi']):.2f}s")
-                self.lb_clip.setObjectName("secundari")
-                lay.addWidget(self.lb_clip)
-            if self.cb_abast.currentData() == "tot":
-                self.cb_abast.setCurrentIndex(
-                    self.cb_abast.findData("clip"))
 
         botons = QDialogButtonBox(QDialogButtonBox.Ok
                                   | QDialogButtonBox.Cancel)
@@ -168,28 +170,55 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         botons.rejected.connect(self.reject)
         lay.addWidget(botons)
 
-    def _actualitza(self):
-        """Activa els camps que corresponen al mode triat."""
-        adapt = self.mode() == "adaptatiu"
-        self.sp_eps.setEnabled(adapt)
-        self.sp_min.setEnabled(adapt)
-        self.sp_max.setEnabled(adapt)
-        self.sp_cada.setEnabled(not adapt)
-        self.sp_tol.setEnabled(not adapt)
+        # Espai d'informació FIX sota els botons: evita que la finestra es
+        # redimensione en obrir-se amb/sense clip o en canviar el text.
+        self.lb_info = QLabel()
+        self.lb_info.setObjectName("secundari")
+        self.lb_info.setWordWrap(True)
+        self.lb_info.setFixedHeight(48)
+        self.lb_info.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.lb_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.lb_info)
+        _txt = (f"Durada del tema: {float(durada):.2f}s · compàs "
+                f"{int(num)}/{int(den)}")
+        if te_clip and clip_info and "ini" in clip_info and "fi" in clip_info:
+            _txt += (f"\nClip seleccionat: {float(clip_info['ini']):.2f}–"
+                     f"{float(clip_info['fi']):.2f}s")
+        self.lb_info.setText(_txt)
+        if te_clip:
+            self.cb_abast.setCurrentIndex(self.cb_abast.findData("clip"))
+        self.adjustSize()
 
     @staticmethod
-    def _pct(valor):
-        """Percent (ja en %) acotat a 0,01 % (màxim de fusió)."""
+    def _fila(slider, etiqueta):
+        cont = QWidget()
+        h = QHBoxLayout(cont)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(slider, 1)
+        h.addWidget(etiqueta)
+        return cont
+
+    def _min_canviat(self, v):
+        if v > self.sp_max.value():
+            self.sp_max.setValue(v)
+
+    def _max_canviat(self, v):
+        if v < self.sp_min.value():
+            self.sp_min.setValue(v)
+
+    @staticmethod
+    def _tol_slider(valor):
+        """Percent (ja en %) → valor del slider (0–10 = 0–0,010 %)."""
         try:
             v = float(valor)
         except (TypeError, ValueError):
             v = 0.01
-        return max(0.0, min(0.01, v))
+        return max(0, min(10, int(round(max(0.0, min(0.01, v)) * 1000))))
 
     def valors(self):
         """`(cada_compassos, tolerancia_fraccio)`."""
         return (int(self.sp_cada.value()),
-                float(self.sp_tol.value()) / 100.0)
+                float(self.sp_tol.value()) / 100000.0)
 
     def unitat(self):
         """Unitat del beat que segueix el detector."""

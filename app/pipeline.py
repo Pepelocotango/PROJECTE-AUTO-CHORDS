@@ -30,7 +30,8 @@ from .pipeline_edicio import (
 )
 from .pipeline_mapa import (
     NOM_MAPA_TEMPO, NOM_MARCADORS, desa_marcadors, llegeix_marcadors,
-    llegeix_marcadors_tipus, desa_tempo_map, llegeix_tempo_map,
+    llegeix_marcadors_tipus, llegeix_marcadors_text, desa_tempo_map,
+    llegeix_tempo_map,
 )
 from .pipeline_derivats import (
     segments_locators, events_partitura, segments_exactes, segments_export,
@@ -89,6 +90,7 @@ __all__ = [
     "segments_lliures", "fer_wavs_acords_lliures", "fer_wavs_acords",
     "escriu_manifest", "exporta_total", "enriqueix_manifest", "escriu_atomic", "desa_acords_csv",
     "desa_marcadors", "llegeix_marcadors", "llegeix_marcadors_tipus",
+    "llegeix_marcadors_text",
     "desa_tempo_map", "llegeix_tempo_map", "neteja_wavs",
     "regenera_wavs_acords", "fer_wavs_estructura",
 ]

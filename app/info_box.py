@@ -3,8 +3,12 @@
 Extret de `app/main.py`. `InfoBoxMixin` assumeix que la classe que l'hereta
 té `info_box`, `_info_timer`, `_info_*` i `visor_ref` (o `getattr` amb defecte).
 """
+from PyQt5.QtCore import QEvent
 from PyQt5.QtGui import QCursor
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import (
+    QAbstractButton, QAbstractSpinBox, QApplication, QFormLayout, QGroupBox,
+    QLabel, QLineEdit, QToolTip, QWidget,
+)
 
 from . import theme
 
@@ -52,47 +56,91 @@ class InfoBoxMixin:
         self._info_pausa_fins = ara + _INFO_PAUSA_S
         self._actualitza_info_widget()
 
-    def _actualitza_info_widget(self):
+    @staticmethod
+    def _etiqueta_form_widget(w):
+        """Retorna el text de l'etiqueta del `QFormLayout` associada a `w`."""
+        cur = w
+        while cur is not None:
+            pare = cur.parentWidget()
+            if pare is None:
+                break
+            forms = list(pare.findChildren(QFormLayout))
+            lay = pare.layout()
+            if isinstance(lay, QFormLayout) and lay not in forms:
+                forms.insert(0, lay)
+            for form in forms:
+                lbl = form.labelForField(cur)
+                if isinstance(lbl, QLabel):
+                    return lbl.text().strip()
+            cur = pare
+        return ""
+
+    @classmethod
+    def _nom_i_tip_widget(cls, w):
+        """Extreu `(nom, tip)` del giny `w` (o del primer pare amb tooltip)."""
+        x = w
+        while x is not None and not (hasattr(x, "toolTip") and x.toolTip()):
+            x = x.parentWidget()
+        if x is None or not x.toolTip():
+            return "", ""
+        tip = x.toolTip()
+        nom = ""
+        if isinstance(x, QAbstractButton):
+            nom = x.text()
+        elif isinstance(x, QGroupBox):
+            nom = x.title()
+        elif isinstance(x, (QLineEdit, QAbstractSpinBox)):
+            nom = cls._etiqueta_form_widget(x)
+        elif isinstance(x, QLabel):
+            nom = x.text()
+        else:
+            nom = cls._etiqueta_form_widget(x)
+            if not nom and hasattr(x, "text"):
+                nom = x.text()
+        nom = (nom or "").strip()
+        if nom.rstrip(":") == tip.strip().rstrip(":"):
+            nom = ""
+        return nom, tip
+
+    def _html_info_widget(self, w):
+        """HTML d'informació per al giny `w` (o `None` si no en té)."""
+        if w is None:
+            return None
+        vr = getattr(self, "visor_ref", None)
+        if vr is not None:
+            tv = getattr(vr, "timeline", None)
+            if tv is not None and (w is tv or w is tv.viewport()):
+                try:
+                    pos = tv.viewport().mapFromGlobal(QCursor.pos())
+                    zona = tv.info_zona(pos)
+                    if zona:
+                        return f"<b>{zona}</b>"
+                except Exception:  # noqa: BLE001
+                    pass
+        nom, tip = self._nom_i_tip_widget(w)
+        if not tip:
+            return None
+        return f"<b>{nom}</b><br>{tip}" if nom else f"<b>{tip}</b>"
+
+    def _actualitza_info_widget(self, widget=None):
         """Mostra a la caixa d'informacio la info del que hi ha sota el ratoli.
 
-        Si el ratoli es sobre un boto, un camp o una zona del visor amb
-        informacio → l'explica. Si NO es sobre res amb info → passa al
-        **rotatori de dreceres i consells** (`_info_panells`).
+        Si el ratoli es sobre un boto, un camp o una zona del visor (o d'un
+        dialeg emergent) amb informacio → l'explica a `info_box`. Si NO es
+        sobre res amb info → passa al **rotatori de dreceres i consells**
+        (`_info_panells`).
         """
         import time as _t
         if _t.monotonic() < getattr(self, "_info_msg_fins", 0.0):
             return          # hi ha un missatge transitori (desfer/refer...)
-        try:
-            w = QApplication.widgetAt(QCursor.pos())
-        except Exception:  # noqa: BLE001
-            # timer de hover (hot): fallback silenciós intencionat
-            return
-        html = None
-        if w is not None:
-            # El VISOR (timeline) es un sol giny: li demanem la zona del ratoli
-            # (el seu "ratoli intel·ligent") per explicar quina accio hi faria.
-            vr = getattr(self, "visor_ref", None)
-            if vr is not None:
-                tv = getattr(vr, "timeline", None)
-                if tv is not None and (w is tv or w is tv.viewport()):
-                    try:
-                        pos = tv.viewport().mapFromGlobal(QCursor.pos())
-                        zona = tv.info_zona(pos)
-                        if zona:
-                            html = f"<b>{zona}</b>"
-                    except Exception:  # noqa: BLE001
-                        # timer de hover (hot): fallback silenciós intencionat
-                        pass
-            if html is None:
-                # pugem fins a un widget que tingui tooltip (els fills solen no
-                # tenir-ne)
-                x = w
-                while x is not None and not x.toolTip():
-                    x = x.parentWidget()
-                if x is not None:
-                    nom = x.text() if hasattr(x, "text") else ""
-                    tip = x.toolTip()
-                    html = f"<b>{nom}</b><br>{tip}" if nom else f"<b>{tip}</b>"
+        w = widget
+        if w is None:
+            try:
+                w = QApplication.widgetAt(QCursor.pos())
+            except Exception:  # noqa: BLE001
+                # timer de hover (hot): fallback silenciós intencionat
+                return
+        html = self._html_info_widget(w)
         if html is None:
             # Fora de qualsevol giny amb info → rotatori. Si el ratoli es sobre
             # la MATEIXA caixa, no rotem (que no canviï mentre es llegeix).
@@ -300,59 +348,54 @@ class InfoBoxMixin:
 
 
 class InfoDialogMixin:
-    """Afegeix una linia d'informacio a baix de qualsevol dialeg modal.
+    """Centralitza l'ajuda de hover dels diàlegs a `info_box` de la finestra.
 
-    Centralitza la info (com la caixa d'informacio de la finestra principal):
-    quan el ratoli passa per sobre d'un control, la linia mostra el seu
-    nom i tooltip. Aixi, els dialegs modals tambe tenen un punt unic
-    d'informacio, en lloc de dependre nomes del tooltip flotant de Qt.
+    No afegeix cap línia incrustada al diàleg i suprimeix els tooltips
+    flotants de Qt (`QEvent.ToolTip`), però sincronitza els tooltips dels
+    camps de `QFormLayout` amb les seues etiquetes perquè passar el ratolí
+    per l'etiqueta o pel control ho mostri a `info_box`.
     """
 
     _info_dialog_label = None
 
-    def showEvent(self, event):
-        if getattr(self, "_info_dialog_label", None) is not None:
-            # Ja creat: nomes cal deixar que el pare gestioni la geometria.
-            super().showEvent(event)
-            return
-        try:
-            # Crear la linia d'info ABANS del super().showEvent(), perque
-            # GeometriaMixin.restaura() centri el dialeg amb la mida final
-            # (inclosa la linia) i no quedi desplaçat uns pixels.
-            from PyQt5.QtCore import QTimer
-            from PyQt5.QtWidgets import QApplication, QLabel
-            from PyQt5.QtGui import QCursor
-            lbl = QLabel("")
-            lbl.setWordWrap(True)
-            lbl.setStyleSheet("color:#9aa6b8; font-size:11px; padding:4px;")
-            lbl.setMinimumHeight(24)
-            lay = self.layout()
-            if lay is not None:
-                lay.addWidget(lbl)
-            self._info_dialog_label = lbl
+    @staticmethod
+    def _tip_de_subarbre(w):
+        if w is None:
+            return ""
+        if hasattr(w, "toolTip") and w.toolTip():
+            return w.toolTip()
+        for fill in w.findChildren(QWidget):
+            if fill.toolTip():
+                return fill.toolTip()
+        return ""
 
-            def _actualitza():
-                try:
-                    w = QApplication.widgetAt(QCursor.pos())
-                except Exception:  # noqa: BLE001
-                    return
-                x = w
-                while x is not None:
-                    tip = x.toolTip() if hasattr(x, "toolTip") else ""
+    def _sincronitza_tooltips_form(self):
+        for form in self.findChildren(QFormLayout):
+            for fila in range(form.rowCount()):
+                li = form.itemAt(fila, QFormLayout.LabelRole)
+                fi = form.itemAt(fila, QFormLayout.FieldRole)
+                if li is None or fi is None:
+                    continue
+                lbl = li.widget()
+                fld = fi.widget()
+                if isinstance(lbl, QLabel) and not lbl.toolTip():
+                    tip = self._tip_de_subarbre(fld)
                     if tip:
-                        break
-                    x = x.parentWidget()
-                if x is not None and x.toolTip():
-                    nom = x.text() if hasattr(x, "text") else ""
-                    tip = x.toolTip()
-                    lbl.setText(f"{nom} — {tip}" if nom else tip)
-                else:
-                    lbl.setText("")
+                        lbl.setToolTip(tip)
 
-            timer = QTimer(self)
-            timer.timeout.connect(_actualitza)
-            timer.start(250)
-            self._info_dialog_timer = timer
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.ToolTip:
+            QToolTip.hideText()
+            ev.ignore()
+            return True
+        return super().eventFilter(obj, ev)
+
+    def showEvent(self, event):
+        try:
+            self._sincronitza_tooltips_form()
+            app = QApplication.instance()
+            if app is not None:
+                app.installEventFilter(self)
         except Exception:  # noqa: BLE001
             pass
         super().showEvent(event)

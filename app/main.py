@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QDialog, QInputDialog,
     QAbstractSpinBox,
     QPlainTextEdit,
-    QTextEdit,
+    QTextEdit, QToolTip,
     QStackedWidget, QToolBar,
     QVBoxLayout, QWidget,
 )
@@ -1038,6 +1038,8 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
     def eventFilter(self, obj, ev):
         """Filtre d'esdeveniments de la finestra.
 
+        0. **Tooltips flotants** (`QEvent.ToolTip`): es bloquegen globalment
+           perquè tota l'ajuda de hover es vegi només a `info_box`.
         1. Tecles de tall: **`+`** (tempo + estructura), **`Fin`** (només
            tempo), **`0`** (només estructura) i **`M`** (marcador lliure). Si
            s'està escrivint en un camp, la tecla s'hi escriu normalment.
@@ -1048,6 +1050,10 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
            deixar que s'hi enganxe la ruta com a text. La finestra principal
            (quan el destí és ella) va pels seus `drag*Event`.
         """
+        if ev.type() == QEvent.ToolTip:
+            QToolTip.hideText()
+            ev.ignore()
+            return True
         tipus_drag = (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop,
                       QEvent.DragLeave)
         if (ev.type() in tipus_drag

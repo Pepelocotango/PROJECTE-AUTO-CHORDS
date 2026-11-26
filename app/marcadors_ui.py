@@ -106,9 +106,7 @@ class MarcadorsMixin:
             vr._pinta_marcadors()
         try:
             pipeline.desa_marcadors(
-                vr._carpeta_acords(),
-                [(m, vr.marcador_tipus.get(round(float(m), 6), "marcador"))
-                 for m in (vr.marcadors or ())])
+                vr._carpeta_acords(), vr._marques_marcadors())
         except OSError:
             pass
         self.registra(f"{tipus} a {final_t:.3f}s")

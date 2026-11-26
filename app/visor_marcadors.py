@@ -27,6 +27,16 @@ class MarcadorsMixin:
                 return i
         return None
 
+    def _marques_marcadors(self):
+        """Marcadors com a `(t, tipus, text)` per a desar i pintar."""
+        tipus = dict(getattr(self, "marcador_tipus", {}) or {})
+        textos = dict(getattr(self, "marcador_text", {}) or {})
+        out = []
+        for m in (self.marcadors or ()):
+            k = round(float(m), 6)
+            out.append((float(m), tipus.get(k, "seccio"), textos.get(k, "")))
+        return out
+
     def _mou_marcador(self, t_vell, t_nou):
         """Mou un marcador de manera independent (snap o edició manual).
 
@@ -45,13 +55,14 @@ class MarcadorsMixin:
         tipus = self.marcador_tipus.pop(round(float(t_vell), 6), None)
         if tipus:
             self.marcador_tipus[round(float(t_nou), 6)] = tipus
+        text = self.marcador_text.pop(round(float(t_vell), 6), None)
+        if text:
+            self.marcador_text[round(float(t_nou), 6)] = text
         self.marcadors = nou
         self._pinta_marcadors()
         try:
             pipeline.desa_marcadors(
-                self._carpeta_acords(),
-                [(m, self.marcador_tipus.get(round(float(m), 6), "seccio"))
-                 for m in (self.marcadors or [])])
+                self._carpeta_acords(), self._marques_marcadors())
         except OSError as e:
             self.log(f"marcadors: no s'han pogut desar ({e})")
         self.log(f"marcador mogut: {t_vell:.3f} → {t_nou:.3f}s")
@@ -376,9 +387,7 @@ class MarcadorsMixin:
         self._pinta_marcadors()
         try:
             pipeline.desa_marcadors(
-                self._carpeta_acords(),
-                [(m, self.marcador_tipus.get(round(float(m), 6), "marcador"))
-                 for m in (self.marcadors or ())])
+                self._carpeta_acords(), self._marques_marcadors())
         except OSError:
             pass
         return True
@@ -394,14 +403,15 @@ class MarcadorsMixin:
         if marques == abans:
             return False
         self._undo_marca()
+        t_del = round(float(abans[idx]), 6)
         self.marcadors = marques
+        self.marcador_tipus.pop(t_del, None)
+        self.marcador_text.pop(t_del, None)
         self._undo_commit()
         self._pinta_marcadors()
         try:
             pipeline.desa_marcadors(
-                self._carpeta_acords(),
-                [(m, self.marcador_tipus.get(round(float(m), 6), "seccio"))
-                 for m in (self.marcadors or [])])
+                self._carpeta_acords(), self._marques_marcadors())
         except OSError:
             pass
         self.log(f"marcador esborrat (en queden {len(self.marcadors)})")
@@ -424,9 +434,7 @@ class MarcadorsMixin:
         self._undo_commit()
         try:
             pipeline.desa_marcadors(
-                self._carpeta_acords(),
-                [(x, self.marcador_tipus.get(round(float(x), 6), "seccio"))
-                 for x in (self.marcadors or [])])
+                self._carpeta_acords(), self._marques_marcadors())
         except OSError:
             pass
         self.log(f"marcador convertit a {tipus_nou}")
@@ -434,7 +442,7 @@ class MarcadorsMixin:
 
 
     def _canvia_marcador_llista(self, item):
-        """Edita el temps o el tipus d'un marcador des de la llista."""
+        """Edita el temps, el tipus o el text d'un marcador des de la llista."""
         if getattr(self, "_omplint_marcadors", False):
             return
         from app import marcadors as M
@@ -443,8 +451,10 @@ class MarcadorsMixin:
         if not (0 <= fila < len(marques)):
             return
         vell = float(marques[fila])
+        col = int(item.column())
         tipus = dict(getattr(self, "marcador_tipus", {}) or {})
-        if int(item.column()) == 0:
+        textos = dict(getattr(self, "marcador_text", {}) or {})
+        if col == 0:
             try:
                 nou = float(str(item.text()).replace(",", "."))
             except ValueError:
@@ -455,25 +465,35 @@ class MarcadorsMixin:
                 return
             marques[fila] = nou
             marques = M.normalitza_marcadors(marques, self._durada_wav())
-            vell_t = tipus.pop(round(vell, 6), None)
+            k_vell, k_nou = round(vell, 6), round(nou, 6)
+            vell_t = tipus.pop(k_vell, None)
             if vell_t:
-                tipus[round(nou, 6)] = vell_t
-        else:
+                tipus[k_nou] = vell_t
+            vell_x = textos.pop(k_vell, None)
+            if vell_x:
+                textos[k_nou] = vell_x
+        elif col == 1:
             nou_t = str(item.text()).strip()
             if not M.es_tipus_valid(nou_t):
                 self._pinta_marcadors()
                 return
             tipus[round(vell, 6)] = nou_t
+        else:
+            txt = str(item.text()).strip()
+            k = round(vell, 6)
+            if txt:
+                textos[k] = txt
+            else:
+                textos.pop(k, None)
         self._undo_marca()
         self.marcadors = marques
         self.marcador_tipus = tipus
+        self.marcador_text = textos
         self._undo_commit()
         self._pinta_marcadors()
         try:
             pipeline.desa_marcadors(
-                self._carpeta_acords(),
-                [(m, self.marcador_tipus.get(round(float(m), 6), "marcador"))
-                 for m in (self.marcadors or ())])
+                self._carpeta_acords(), self._marques_marcadors())
         except OSError:
             pass
 
@@ -505,18 +525,13 @@ class MarcadorsMixin:
             self._pinta_marcadors()
             try:
                 pipeline.desa_marcadors(
-                    self._carpeta_acords(),
-                    [(m, self.marcador_tipus.get(round(float(m), 6),
-                                                 "marcador"))
-                     for m in (self.marcadors or ())])
+                    self._carpeta_acords(), self._marques_marcadors())
             except OSError:
                 pass
 
     def _pinta_marcadors(self):
         tl = getattr(self, "timeline", None)
         if tl is not None and hasattr(tl, "set_marcadors"):
-            marques = [(m, self.marcador_tipus.get(round(float(m), 6), "seccio"))
-                       for m in (self.marcadors or [])]
-            tl.set_marcadors(marques)
+            tl.set_marcadors(self._marques_marcadors())
         if hasattr(self, "_omple_llista_marcadors"):
             self._omple_llista_marcadors()

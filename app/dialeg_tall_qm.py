@@ -32,7 +32,11 @@ class DialegTallQM(InfoDialogMixin, QDialog):
         self._botons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=self)
         self._botons.button(QDialogButtonBox.Ok).setText("Aplica")
+        self._botons.button(QDialogButtonBox.Ok).setToolTip(
+            "Aplica el tall amb les opcions seleccionades a cada costat.")
         self._botons.button(QDialogButtonBox.Cancel).setText("Cancel·la")
+        self._botons.button(QDialogButtonBox.Cancel).setToolTip(
+            "Cancel·la el tall sense modificar el mapa.")
         self._botons.accepted.connect(self.accept)
         self._botons.rejected.connect(self.reject)
         lay.addWidget(self._botons, 2, 0, 1, 2)

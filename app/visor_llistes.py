@@ -129,20 +129,23 @@ class LlistesMixin:
         cur = t.currentRow()
         marques = list(getattr(self, "marcadors", None) or ())
         tipus = dict(getattr(self, "marcador_tipus", None) or {})
+        textos = dict(getattr(self, "marcador_text", None) or {})
         t.blockSignals(True)
         try:
             t.setRowCount(len(marques))
             for i, m in enumerate(marques):
                 mt = float(m)
                 vals = (f"{mt:.3f}",
-                        tipus.get(round(mt, 6), "marcador"))
+                        tipus.get(round(mt, 6), "marcador"),
+                        textos.get(round(mt, 6), ""))
                 for c, v in enumerate(vals):
                     it = t.item(i, c)
                     if it is None:
                         it = QTableWidgetItem()
                         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable
                                     | Qt.ItemIsEditable)
-                        it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                        alin = (Qt.AlignRight if c == 0 else Qt.AlignLeft)
+                        it.setTextAlignment(alin | Qt.AlignVCenter)
                         t.setItem(i, c, it)
                     if it.text() != v:
                         it.setText(v)

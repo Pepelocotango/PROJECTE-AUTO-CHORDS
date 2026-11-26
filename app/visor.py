@@ -198,7 +198,10 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         # Candaus de protecció del mapa de tempo (estat de sessió).
         self.bloquejos_tempo = {"bpm": False, "n": False, "compas": False}
         self.marcador_tipus = pipeline.llegeix_marcadors_tipus(
-            self._carpeta_acords())        # Els projectes vells poden portar fronteres de tempo fora de compàs.
+            self._carpeta_acords())
+        self.marcador_text = pipeline.llegeix_marcadors_text(
+            self._carpeta_acords())
+        # Els projectes vells poden portar fronteres de tempo fora de compàs.
         # No es rebutgen en carregar, però l'usuari ha de saber que eixe mapa
         # no complirà la regla de beats sencers fins que l'edite.
         try:
@@ -494,9 +497,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         # Llista de marcadors humans: només anotacions, independents del
         # tempo i de l'estructura. Doble-clic edita temps/tipus; el menú
         # contextual permet eliminar.
-        self.llista_marcadors = QTableWidget(0, 2)
+        self.llista_marcadors = QTableWidget(0, 3)
         self.llista_marcadors.setHorizontalHeaderLabels(
-            ["Temps (s)", "Tipus"])
+            ["Temps (s)", "Tipus", "Text"])
         self.llista_marcadors.verticalHeader().setVisible(False)
         self.llista_marcadors.setSelectionBehavior(
             QAbstractItemView.SelectRows)
@@ -507,12 +510,14 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.llista_marcadors.setShowGrid(False)
         self.llista_marcadors.setContextMenuPolicy(Qt.CustomContextMenu)
         self.llista_marcadors.setToolTip(
-            "Marcadors independents: doble-clic edita el temps/tipus; "
-            "botó dret elimina.")
+            "Marcadors independents: doble-clic edita el temps, el tipus o el "
+            "text; botó dret elimina.")
         self.llista_marcadors.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.ResizeToContents)
         self.llista_marcadors.horizontalHeader().setSectionResizeMode(
-            1, QHeaderView.Stretch)
+            1, QHeaderView.ResizeToContents)
+        self.llista_marcadors.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.Stretch)
         self._omple_llista_marcadors()
         self.llista_marcadors.itemClicked.connect(self._salt_marcador)
         self.llista_marcadors.itemChanged.connect(
@@ -1090,6 +1095,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             # Els marcadors humans també es desfan (es creen amb `+` en viu).
             "marcadors": list(getattr(self, "marcadors", []) or []),
             "marcador_tipus": dict(getattr(self, "marcador_tipus", {}) or {}),
+            "marcador_text": dict(getattr(self, "marcador_text", {}) or {}),
             "qm_beats": list(getattr(self, "qm_beats", []) or []),
             "qm_downbeats": list(getattr(self, "qm_downbeats", []) or []),
             "qm_onsets": list(getattr(self, "qm_onsets", []) or []),
@@ -1107,6 +1113,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         if "marcadors" in temps and temps.get("marcadors") is not None:
             self.marcadors = list(temps["marcadors"])
             self.marcador_tipus = dict(temps.get("marcador_tipus") or {})
+            self.marcador_text = dict(temps.get("marcador_text") or {})
             self._pinta_marcadors()
         if "qm_beats" in temps:
             self.qm_beats = list(temps.get("qm_beats") or [])
@@ -1305,8 +1312,10 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             lliure=not self.tempo_fix, bpb=model["bpb"], mapa=mapa)
         pipeline.desa_tempo_map(carpeta, model["trams"])
         tipus = dict(model.get("marcador_tipus") or {})
+        textos = dict(model.get("marcador_text") or {})
         marques = [
-            (m, tipus.get(round(float(m), 6), "seccio"))
+            (m, tipus.get(round(float(m), 6), "seccio"),
+             textos.get(round(float(m), 6), ""))
             for m in (model["marcadors"] or ())]
         if pipeline.desa_marcadors(carpeta, marques) is None:
             raise OSError("no s'han pogut desar els marcadors")
@@ -1361,6 +1370,11 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             nt = float(t) + delta
             if 0.0 <= nt <= durada:
                 tipus[round(nt, 6)] = tip
+        textos = {}
+        for t, txt in (getattr(self, "marcador_text", {}) or {}).items():
+            nt = float(t) + delta
+            if 0.0 <= nt <= durada and txt:
+                textos[round(nt, 6)] = txt
         tr["marcadors"] = M.normalitza_marcadors(tr.get("marcadors"), durada)
         for t in tr["marcadors"]:
             tipus.setdefault(round(float(t), 6),
@@ -1382,6 +1396,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                 if abs(float(mes) - pos) <= M.SEPARACIO_MIN:
                     tipus[round(float(mes), 6)] = tip
         tr["marcador_tipus"] = tipus
+        tr["marcador_text"] = textos
 
     def _beats_desplacats(self, delta, durada):
         """Beats/downbeats QM desplaçats amb l'àudio (i retallats si cal)."""
@@ -1444,6 +1459,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                         tr.get("marcador_tipus")
                         or {round(float(m), 6): "seccio"
                             for m in self.marcadors})
+                    self.marcador_text = dict(
+                        tr.get("marcador_text")
+                        or getattr(self, "marcador_text", {}) or {})
                     if "qm_beats" in tr:
                         self.qm_beats = list(tr.get("qm_beats") or [])
                         self.qm_downbeats = list(
@@ -1460,6 +1478,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                     self.marcadors = list(temps_antic["marcadors"])
                     self.marcador_tipus = dict(
                         temps_antic.get("marcador_tipus") or {})
+                    self.marcador_text = dict(
+                        temps_antic.get("marcador_text") or {})
                     self.qm_beats = list(temps_antic.get("qm_beats") or [])
                     self.qm_downbeats = list(
                         temps_antic.get("qm_downbeats") or [])
@@ -1571,7 +1591,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self._aplica_temps(temps)
         # Els marcadors també es desfan/refan: el CSV ha de seguir el model.
         tipus = dict(getattr(self, "marcador_tipus", {}) or {})
-        marques = [(m, tipus.get(round(float(m), 6), "seccio"))
+        textos = dict(getattr(self, "marcador_text", {}) or {})
+        marques = [(m, tipus.get(round(float(m), 6), "seccio"),
+                    textos.get(round(float(m), 6), ""))
                    for m in (self.marcadors or ())]
         carpeta = self._carpeta_acords()
         if carpeta and pipeline.desa_marcadors(carpeta, marques) is None:

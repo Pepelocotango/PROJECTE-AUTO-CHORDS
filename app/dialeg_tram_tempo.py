@@ -1,5 +1,5 @@
 """Diàleg per editar un tram de tempo/compàs."""
-from PyQt5.QtCore import QEvent, Qt, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -122,7 +122,10 @@ QCheckBox::indicator:disabled {{
         self.chk_lock_n = QCheckBox("Bloqueja N")
         lay_candaus = QHBoxLayout()
         for w in (self.chk_lock_bpm, self.chk_lock_compas, self.chk_lock_n):
-            w.setToolTip("Màxim dos candaus; el resultat no pot canviar-los.")
+            w.setToolTip(
+                "Màxim dos candaus; protegeixen els camps a tot el mapa, "
+                "també els veïns recalculats en mòbil. Si una operació els "
+                "canvia, es rebutja.")
             lay_candaus.addWidget(w)
         lay_metric.addLayout(lay_candaus)
         self.b_aplica_bpm = QPushButton("Aplica BPM")
@@ -144,21 +147,26 @@ QCheckBox::indicator:disabled {{
             "Aplica N. Si el compàs s'ha canviat o està bloquejat, mana el "
             "compàs escrit; si no, busca un compàs que conserve el BPM.")
         lay_metric.addLayout(lay_aplica)
-        self.ajuda = QLabel(
-            "Els candaus protegeixen els camps a tot el mapa, també els veïns "
-            "recalculats en mòbil; si una operació els canvia, es rebutja. "
-            "Les operacions +1/−1/×2/÷2 no mouen fronteres.")
+        self.ajuda = QLabel("")
         self.ajuda.setWordWrap(True)
         self.ajuda.setObjectName("secundari")
-        lay_metric.addWidget(self.ajuda)
+        self.ajuda.setVisible(False)
         col_ed.addWidget(grup_metric)
 
         grup_ops = QGroupBox("Operacions mètriques (segons fixos)")
         lay_ops = QHBoxLayout(grup_ops)
         self.b_mes1 = QPushButton("+1 compàs")
+        self.b_mes1.setToolTip(
+            "Afegeix 1 compàs al clip amb les fronteres fixes i adapta el BPM.")
         self.b_menys1 = QPushButton("−1 compàs")
+        self.b_menys1.setToolTip(
+            "Resta 1 compàs al clip amb les fronteres fixes i adapta el BPM.")
         self.b_x2 = QPushButton("×2")
+        self.b_x2.setToolTip(
+            "Dobla el BPM i els compassos amb les fronteres fixes.")
         self.b_div2 = QPushButton("÷2")
+        self.b_div2.setToolTip(
+            "Divideix el BPM i els compassos entre 2 amb les fronteres fixes.")
         for w, op in ((self.b_mes1, "mes1"), (self.b_menys1, "menys1"),
                       (self.b_x2, "x2"), (self.b_div2, "div2")):
             w.clicked.connect(lambda _=False, o=op: self.operacioRequested.emit(o))
@@ -224,21 +232,6 @@ QCheckBox::indicator:disabled {{
             "Tanca el diàleg. Els canvis del recalcul ja s'han aplicat.")
         botons.rejected.connect(self.reject)
         lay.addWidget(botons)
-        self.installEventFilter(self)
-        for w in self.findChildren(QWidget):
-            w.installEventFilter(self)
-
-    def eventFilter(self, obj, ev):
-        """Passa a la fila «Ajuda» el tooltip del giny sota el ratolí."""
-        if ev.type() in (QEvent.Enter, QEvent.HoverEnter, QEvent.ToolTip):
-            w = obj if isinstance(obj, QWidget) else None
-            while w is not None and not w.toolTip():
-                w = w.parentWidget()
-            if w is not None and w.toolTip():
-                tip = w.toolTip()
-                if hasattr(self, "ajuda") and self.ajuda.text() != tip:
-                    self.ajuda.setText(tip)
-        return super().eventFilter(obj, ev)
 
     def _actualitza_boto_unitat(self, *_a):
         """Activa «Aplica unitat» només si hi ha un canvi vàlid."""

@@ -60,6 +60,29 @@ class TestMarcadors(unittest.TestCase):
         self.assertEqual(pipeline.llegeix_marcadors(d, 60.0), [1.5, 4.25])
         self.assertEqual(pipeline.llegeix_marcadors(tempfile.mkdtemp(), 60.0), [])
 
+    def test_desa_i_llegeix_text_dels_marcadors(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        pipeline.desa_marcadors(d, [
+            (1.5, "marcador", "Hola"),
+            (4.25, "seccio", "Amb, coma i \"cometes\"")])
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(d),
+            {1.5: "Hola", 4.25: 'Amb, coma i "cometes"'})
+        self.assertEqual(pipeline.llegeix_marcadors_tipus(d),
+                         {1.5: "marcador", 4.25: "seccio"})
+        self.assertEqual(pipeline.llegeix_marcadors(d, 60.0), [1.5, 4.25])
+
+    def test_csv_antic_de_dues_columnes_sense_text(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(d, pipeline.NOM_MARCADORS), "w",
+                  encoding="utf-8") as f:
+            f.write("t_s,tipus\n1.500000,marcador\n")
+        self.assertEqual(pipeline.llegeix_marcadors_text(d), {})
+        self.assertEqual(pipeline.llegeix_marcadors_tipus(d),
+                         {1.5: "marcador"})
+
 
 def _wav_sine(ruta, segons=1.0, sr=44100):
     """WAV PCM 16 mono amb una sinusoide de 440 Hz."""
