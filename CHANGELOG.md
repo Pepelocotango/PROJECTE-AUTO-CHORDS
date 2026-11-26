@@ -5,6 +5,13 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Detecta el tempo per trams: defaults per a tempo constant (2026-11-26)
+- Per defecte: motor **Nostre**, mode **Graella fixa** i «Nova mesura cada»
+  **62**, pensat perquè un tema de tempo constant done un sol tram (al tema de
+  prova: 97,88 BPM).
+- «Fusiona si el BPM difereix menys de» amplia el rang a **0–0,100 %** (abans
+  0–0,010 %), amb defecte 0,010 %.
+
 ### Canviat — Informació de hover centralitzada a la caixa d'informació (2026-11-26)
 - Tota l'ajuda que surt en passar el ratolí per sobre d'un control o zona (tant de la finestra principal com dels diàlegs emergents) es mostra únicament a `info_box`.
 - Es bloquegen globalment els tooltips flotants de Qt (`QEvent.ToolTip`) i s'elimina la línia d'ajuda de hover incrustada als diàlegs (`InfoDialogMixin` i `DialegTramTempo`).

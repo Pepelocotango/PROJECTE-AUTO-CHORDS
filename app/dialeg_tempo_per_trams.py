@@ -13,15 +13,16 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     """«Detecta el tempo per trams»: mapa de BPM cada N compassos.
 
     És l'acció automàtica per a cançons amb **tempo variable**: es detecta un
-    BPM cada `cada` compassos (per defecte 4) i les fronteres cauen sempre en
-    una línia de compàs. Els veïns amb un BPM quasi igual es fusionen.
+    BPM cada `cada` compassos (per defecte 62, pensat per a obtindre un sol
+    tram en temes de tempo constant) i les fronteres cauen sempre en una línia
+    de compàs. Els veïns amb un BPM quasi igual es fusionen.
 
     L'usuari tria l'**abast** (tota la cançó o només el clip de tempo
     seleccionat) i el **motor** de beats (Queen Mary amb compassos, només
     beats, o l'intern), amb la sensibilitat del detector.
     """
 
-    def __init__(self, parent, durada=0.0, num=4, den=4, cada=4,
+    def __init__(self, parent, durada=0.0, num=4, den=4, cada=62,
                  tolerancia=0.01, unit=None, te_clip=False, clip_info=None):
         super().__init__(parent)
         self.setWindowTitle("Detecta el tempo per trams")
@@ -49,6 +50,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_motor.addItem("Queen Mary (beats + compassos)", "qm")
         self.cb_motor.addItem("Queen Mary (només beats)", "qm_beats")
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
+        self.cb_motor.setCurrentIndex(self.cb_motor.findData("nostre"))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
             "«Beats + compassos» (recomanat) ancora les fronteres als "
@@ -70,6 +72,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_mode = QComboBox()
         self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
         self.cb_mode.addItem("Graella fixa (cada N compassos)", "fixa")
+        self.cb_mode.setCurrentIndex(self.cb_mode.findData("fixa"))
         self.cb_mode.setToolTip(
             "Adaptativa tria trams de durada variable: llargs on el tempo és "
             "estable i curts on doblega, amb una deriva màxima per tram. La "
@@ -119,22 +122,23 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_cada.setValue(max(1, int(cada)))
         self.sp_cada.setToolTip(
             "Cada quants compassos es mesura un BPM nou (només en graella "
-            "fixa). 4 és un bon equilibri entre precisió i nombre de trams.")
+            "fixa). Un valor alt fa menys trams (més constant); un de baix "
+            "dona més precisió però més trams.")
         self.lb_cada = QLabel(f"{max(1, int(cada))} compassos")
         self.sp_cada.valueChanged.connect(
             lambda v: self.lb_cada.setText(f"{v} compassos"))
         form.addRow("Nova mesura cada:",
                     self._fila(self.sp_cada, self.lb_cada))
 
-        # Fusió: 0–10 (xifra en mil·lèsimes de %, màxim 0,010 %).
+        # Fusió: 0–100 (xifra en mil·lèsimes de %, màxim 0,100 %).
         self.sp_tol = QSlider(Qt.Horizontal)
-        self.sp_tol.setRange(0, 10)
+        self.sp_tol.setRange(0, 100)
         _tol_v = self._tol_slider(tolerancia)
         self.sp_tol.setValue(_tol_v)
         self.sp_tol.setToolTip(
             "Els trams veïns amb menys diferència de BPM es fusionen en un de "
-            "sol (només en graella fixa). Per defecte 0,010 %: pràcticament "
-            "només fusiona el que és idèntic.")
+            "sol (només en graella fixa). Per defecte 0,010 %; es pot apujar "
+            "fins a 0,100 %.")
         self.lb_tol = QLabel(f"{_tol_v / 1000.0:.3f} %")
         self.sp_tol.valueChanged.connect(
             lambda v: self.lb_tol.setText(f"{v / 1000.0:.3f} %"))
@@ -208,12 +212,12 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
     @staticmethod
     def _tol_slider(valor):
-        """Percent (ja en %) → valor del slider (0–10 = 0–0,010 %)."""
+        """Percent (ja en %) → valor del slider (0–100 = 0–0,100 %)."""
         try:
             v = float(valor)
         except (TypeError, ValueError):
             v = 0.01
-        return max(0, min(10, int(round(max(0.0, min(0.01, v)) * 1000))))
+        return max(0, min(100, int(round(max(0.0, min(0.1, v)) * 1000))))
 
     def valors(self):
         """`(cada_compassos, tolerancia_fraccio)`."""

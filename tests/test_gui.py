@@ -6238,12 +6238,13 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        self.assertEqual(d.valors(), (4, 0.0001))
+        # Defecte pensat per a un tema de tempo constant: un sol tram.
+        self.assertEqual(d.valors(), (62, 0.0001))
         self.assertEqual(d.unitat(), "negra")
-        self.assertEqual(d.motor(), "qm")
+        self.assertEqual(d.motor(), "nostre")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
-        self.assertEqual(d.mode(), "adaptatiu")
+        self.assertEqual(d.mode(), "fixa")
         self.assertAlmostEqual(d.tolerancia_ms(), 25.0)
         self.assertEqual(d.min_compassos(), 2)
         self.assertGreaterEqual(d.max_compassos(), d.min_compassos())
@@ -6266,9 +6267,12 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.valors()[0], 8)
         d.sp_tol.setValue(5)
         self.assertAlmostEqual(d.valors()[1], 0.00005, places=9)
-        self.assertEqual(d.mode(), "adaptatiu")
-        d.cb_mode.setCurrentIndex(d.cb_mode.findData("fixa"))
+        # Rang ampliat: 0–0,100 % (abans 0,010 %).
+        d.sp_tol.setValue(100)
+        self.assertAlmostEqual(d.valors()[1], 0.001, places=9)
         self.assertEqual(d.mode(), "fixa")
+        d.cb_mode.setCurrentIndex(d.cb_mode.findData("adaptatiu"))
+        self.assertEqual(d.mode(), "adaptatiu")
         d.deleteLater()
 
     def test_valors_al_extrem_i_fusio_acotada(self):
@@ -6276,8 +6280,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                                         tolerancia=5.5)
         cada, tol = d.valors()
         self.assertEqual(cada, 1)
-        # La fusió s'acota a 0,01 % com a màxim (abans 2 % col·lapsava).
-        self.assertAlmostEqual(tol, 0.0001, places=9)
+        # La fusió s'acota a 0,1 % com a màxim (rang 0–0,100 %).
+        self.assertAlmostEqual(tol, 0.001, places=9)
         d.deleteLater()
 
     def test_abast_clip_i_motor(self):
@@ -6288,9 +6292,9 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                   for i in range(d.cb_abast.count())]
         self.assertEqual(abasts, ["tot", "clip"])
         self.assertEqual(d.abast(), "clip")
-        self.assertEqual(d.motor(), "qm")
-        d.cb_motor.setCurrentIndex(d.cb_motor.findData("nostre"))
         self.assertEqual(d.motor(), "nostre")
+        d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm"))
+        self.assertEqual(d.motor(), "qm")
         d.sp_sens.setValue(80)
         self.assertAlmostEqual(d.sensibilitat(), 80.0)
         d.deleteLater()
@@ -6303,13 +6307,13 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.abast(), "tot")
         d.deleteLater()
 
-    def test_motors_disponibles_i_default_amb_compassos(self):
+    def test_motors_disponibles_i_default(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
         self.assertEqual(motors, ["qm", "qm_beats", "nostre"])
-        # Per defecte, QM amb beats + compassos (ancoratge a downbeats).
-        self.assertEqual(d.motor(), "qm")
+        # Per defecte, el motor intern (el que clava el 97,88 BPM del tema).
+        self.assertEqual(d.motor(), "nostre")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.deleteLater()
