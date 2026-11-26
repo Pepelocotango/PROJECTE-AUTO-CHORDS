@@ -5,6 +5,18 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Detecta el tempo per trams: motor, abast i beats (2026-11-26)
+- El diàleg ara té **abast** («Tota la cançó» o «Només el clip de tempo
+  seleccionat»), **motor de beats** (Queen Mary o l'intern), **sensibilitat** i
+  fusió acotada a **0,01 %** (abans 2 %, que col·lapsava el mapa).
+- Quan s'usa el motor nou, els beats detectats es mostren al visor
+  (`qm_beats`) i «mostra els beats» + «aplica el mapa» comparteixen **un sol
+  desfer**.
+- El mode clip re-segmenta només el tram seleccionat amb les **fronteres
+  fixes**: si no hi cap un `N` enter s'ajusta `N`/BPM; només l'últim clip del
+  mapa pot quedar amb `N` fraccionari (§13.4).
+- Si no es detecta cap beat, no es toca el model ni es crea entrada d'undo.
+
 ### Corregit — Metrònom amb figures de punt (2026-11-26)
 - `click_unit="pols"` genera els clics amb el factor exacte de la unitat de
   cada tram; `negra_punt` i `corxera_punt` ja no queden muts ni fan patrons

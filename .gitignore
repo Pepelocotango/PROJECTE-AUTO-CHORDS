@@ -128,3 +128,7 @@ CLAUDE.md
 .aider*
 .continue/
 
+
+# Artefactes locals de treball dels agents (no són font de veritat ni es versionen)
+/00PER FER/revisio gemini.md
+/CODI_codi.txt

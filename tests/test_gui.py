@@ -6184,17 +6184,44 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        self.assertEqual(d.valors(), (4, 0.02))
+        self.assertEqual(d.valors(), (4, 0.0001))
         self.assertEqual(d.unitat(), "negra")
+        self.assertEqual(d.motor(), "qm")
+        self.assertEqual(d.abast(), "tot")
+        self.assertAlmostEqual(d.sensibilitat(), 50.0)
         self.assertIn("180.00", d.lb_info.text())
         d.deleteLater()
 
-    def test_valors_al_extrem(self):
+    def test_valors_al_extrem_i_fusio_acotada(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0, cada=1,
                                         tolerancia=5.5)
         cada, tol = d.valors()
         self.assertEqual(cada, 1)
-        self.assertAlmostEqual(tol, 0.055, places=6)
+        # La fusió s'acota a 0,01 % com a màxim (abans 2 % col·lapsava).
+        self.assertAlmostEqual(tol, 0.0001, places=9)
+        d.deleteLater()
+
+    def test_abast_clip_i_motor(self):
+        d = dialegs.DialegTempoPerTrams(
+            None, durada=60.0, te_clip=True,
+            clip_info={"idx": 2, "ini": 10.0, "fi": 20.0})
+        abasts = [d.cb_abast.itemData(i)
+                  for i in range(d.cb_abast.count())]
+        self.assertEqual(abasts, ["tot", "clip"])
+        self.assertEqual(d.abast(), "clip")
+        self.assertEqual(d.motor(), "qm")
+        d.cb_motor.setCurrentIndex(d.cb_motor.findData("nostre"))
+        self.assertEqual(d.motor(), "nostre")
+        d.sp_sens.setValue(80)
+        self.assertAlmostEqual(d.sensibilitat(), 80.0)
+        d.deleteLater()
+
+    def test_abast_sense_clip_no_ofereix_clip(self):
+        d = dialegs.DialegTempoPerTrams(None, durada=60.0, te_clip=False)
+        abasts = [d.cb_abast.itemData(i)
+                  for i in range(d.cb_abast.count())]
+        self.assertEqual(abasts, ["tot"])
+        self.assertEqual(d.abast(), "tot")
         d.deleteLater()
 
     def test_unitat_del_detector_es_filtra_i_es_pot_triar(self):
@@ -6337,6 +6364,59 @@ class TestTempoPerTramsGui(unittest.TestCase):
         with patch.object(w, "avisa_info") as mock:
             w._tempo_trams_fet({"trams": [], "bpm_base": None})
         self.assertEqual(mock.call_count, 1)
+
+    def test_clip_nomes_reemplaca_el_tram_i_un_sol_desfer(self):
+        w = self.w
+        vr = w.visor_ref
+        self.assertTrue(vr.aplica_tempo_trams([
+            (0.0, 6.0, 120.0, 4, 4),
+            (6.0, 14.0, 120.0, 4, 4),
+            (14.0, 20.0, 120.0, 4, 4)]))
+        beats = [6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5]
+        res = {
+            "trams": [(6.0, 10.0, 121.0, 4, 4),
+                      (10.0, 14.0, 119.0, 4, 4)],
+            "bpm_base": 120.0, "abast": "clip", "rang": (6.0, 14.0),
+            "idx": 1, "beats": beats, "downbeats": [],
+        }
+        abans = len(vr._undo_stack)
+        w._tempo_trams_fet(res)
+        self.assertEqual(len(vr._undo_stack), abans + 1)
+        self.assertEqual(len(vr.tempo_trams), 4)
+        # Fronteres exteriors del clip intactes (veïns no es mouen).
+        self.assertAlmostEqual(float(vr.tempo_trams[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(vr.tempo_trams[0][1]), 6.0, places=6)
+        self.assertAlmostEqual(float(vr.tempo_trams[-1][0]), 14.0, places=6)
+        self.assertAlmostEqual(float(vr.tempo_trams[-1][1]), 20.0, places=6)
+        # Els beats detectats s'han mostrat al model i a la font del Snap/`+`.
+        self.assertEqual(len(vr.qm_beats), len(beats))
+        info = getattr(w, "_beats_actuals", None) or {}
+        self.assertEqual([float(x) for x in info.get("beats", [])],
+                         sorted(beats))
+        dades = (w.projecte.dades.get("analisi_beats") or {})
+        self.assertEqual(len(dades.get("beats") or []), len(beats))
+        # Un sol desfer revertix mapa i beats alhora.
+        vr.undo()
+        self.assertEqual(len(vr.tempo_trams), 3)
+        self.assertEqual(len(vr.qm_beats), 0)
+
+    def test_clip_ultim_permet_n_fraccionari(self):
+        w = self.w
+        vr = w.visor_ref
+        self.assertTrue(vr.aplica_tempo_trams([
+            (0.0, 8.0, 120.0, 4, 4),
+            (8.0, 20.0, 120.0, 4, 4)]))
+        # El clip seleccionat és l'últim del mapa: pot quedar fraccionari.
+        res = {
+            "trams": [(8.0, 13.0, 120.0, 4, 4),
+                      (13.0, 17.0, 120.0, 4, 4),
+                      (17.0, 20.0, 121.0, 4, 4)],
+            "bpm_base": 120.0, "abast": "clip", "rang": (8.0, 20.0),
+            "idx": 1, "beats": [], "downbeats": [],
+        }
+        w._tempo_trams_fet(res)
+        self.assertEqual(len(vr.tempo_trams), 4)
+        self.assertAlmostEqual(float(vr.tempo_trams[-1][1]), 20.0, places=6)
 
 
 def _opcions_temporals(test, carpeta):

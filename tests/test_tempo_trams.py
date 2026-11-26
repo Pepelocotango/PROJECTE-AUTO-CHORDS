@@ -22,7 +22,9 @@ _ = _temporals     # higiene: esborra els temporals en plegar
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from app import tempo, tempo_map, tempo_recalc, mapa_tempo  # noqa: E402
+from app import (
+    mapa_tempo, pipeline, tempo, tempo_map, tempo_recalc,
+)  # noqa: E402
 
 SR = 22050
 
@@ -806,6 +808,48 @@ class MarcadorsTempoTests(unittest.TestCase):
             self.assertAlmostEqual(obtingut[1], volgut[1], places=6)
             self.assertAlmostEqual(obtingut[2], volgut[2], places=6)
             self.assertEqual(obtingut[3:], volgut[3:])
+
+
+class TestMapaTempoDeBeats(unittest.TestCase):
+    """`pipeline.mapa_tempo_de_beats`: N enter i excepció de l'últim clip."""
+
+    @staticmethod
+    def _beats_dos_tempos(fi_extra):
+        # 16 intervals a 120 BPM i 16 més a 123 BPM (sense fusió a 0,01 %).
+        beats = [i * 0.5 for i in range(17)]          # 0.0 .. 8.0
+        t = beats[-1]
+        for _ in range(16):
+            t += 60.0 / 123.0
+            beats.append(t)
+        return beats, beats[-1] + float(fi_extra)
+
+    def test_n_enter_a_tots_menys_l_ultim_permés(self):
+        beats, durada = self._beats_dos_tempos(0.7)
+        trams, _avisos = pipeline.mapa_tempo_de_beats(
+            beats, durada, 4, 4, 4, 0.0001,
+            permet_ultim_fraccionari=True)
+        self.assertGreaterEqual(len(trams), 2)
+        # Tots els clips menys l'últim han de tindre N enter.
+        for tr in trams[:-1]:
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+        n_last = tempo_map.compassos_del_clip(trams[-1])
+        self.assertGreater(abs(n_last - round(n_last)), 0.1)
+
+    def test_ultim_forçat_a_enter_en_un_clip_interior(self):
+        beats, durada = self._beats_dos_tempos(0.7)
+        trams, _avisos = pipeline.mapa_tempo_de_beats(
+            beats, durada, 4, 4, 4, 0.0001,
+            permet_ultim_fraccionari=False)
+        self.assertGreaterEqual(len(trams), 2)
+        for tr in trams:
+            n = tempo_map.compassos_del_clip(tr)
+            self.assertAlmostEqual(n, round(n), places=6)
+
+    def test_sense_prou_beats_torna_buit(self):
+        trams, _avisos = pipeline.mapa_tempo_de_beats(
+            [0.0, 0.5], 20.0, 4, 4, 4, 0.0001)
+        self.assertEqual(trams, [])
 
 
 if __name__ == "__main__":

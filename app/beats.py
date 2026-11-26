@@ -28,7 +28,9 @@ bars.
 from __future__ import annotations
 
 import math
+import os
 import statistics
+import tempfile
 
 from . import bpm_unit, limits, pipeline, tempo, tempo_map
 
@@ -226,3 +228,25 @@ def detecta(wav, motor="qm", sensibilitat=50.0, bpb=4, den=4,
     return _detecta_nostre(wav, log, sens, int(bpb), int(den), bpm_hint,
                            bpm_min, bpm_max, preferit,
                            nomes_beats=nomes_beats)
+
+
+def detecta_rang(wav, inici, fi, **kw):
+    """Com `detecta`, però analitzant només el tros `[inici, fi)`.
+
+    QM no accepta un rang: es retalla un WAV temporal, s'analitza i després
+    se sumen `inici` als temps perquè tornen **en segons absoluts** del fitxer
+    original (mateix patró que l'anàlisi de beats A–B del visor).
+    """
+    log = kw.pop("log", None) or (lambda *a: None)
+    inici = float(inici)
+    tmpd = tempfile.mkdtemp(prefix="ac_beats_rang_")
+    clip = os.path.join(tmpd, "clip.wav")
+    try:
+        pipeline.retalla_wav(wav, clip, inici, float(fi))
+        res = detecta(clip, log=log, **kw)
+    finally:
+        pipeline.esborra_tmp([tmpd])
+    res = dict(res or {})
+    res["beats"] = [inici + float(t) for t in (res.get("beats") or ())]
+    res["downbeats"] = [inici + float(t) for t in (res.get("downbeats") or ())]
+    return res

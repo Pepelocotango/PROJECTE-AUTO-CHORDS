@@ -10,7 +10,7 @@ import time
 
 from PyQt5.QtCore import QThread, pyqtSignal
 
-from . import exporta_audio as exporta_audio_mod, pipeline, postproc
+from . import exporta_audio as exporta_audio_mod, beats as beats_mod, pipeline, postproc
 
 class FeinaExporta(QThread):
     """Exporta el paquet de WAV's en un FIL (A5).
@@ -72,14 +72,20 @@ class FeinaExportaAudio(QThread):
 class FilTempoTrams(QThread):
     """«Detecta el tempo per trams» en un fil (no bloqueja la GUI).
 
-    Segueix els temps de tota la cançó (DP d'Ellis) i en fa un mapa de BPM
-    cada N compassos. Emet `{"trams", "bpm_base"}`.
+    Detecta els beats amb el motor triat (`beats.detecta`) i en fa un mapa de
+    BPM cada N compassos (`pipeline.mapa_tempo_de_beats`). Pot treballar sobre
+    tota la cançó o només sobre un rang (clip de tempo seleccionat).
+
+    Emet un diccionari amb `trams`, `bpm_base`, `beats`, `downbeats`, `abast`
+    i, en mode clip, `rang` i `idx`.
     """
     feta = pyqtSignal(object)
     missatge = pyqtSignal(str)
 
     def __init__(self, wav, durada, num, den, cada, tol, bpm_min=None,
-                 bpm_max=None, preferit=None, beat_unit=None, parent=None):
+                 bpm_max=None, preferit=None, beat_unit=None, parent=None,
+                 motor=None, sensibilitat=50.0, abast="tot", rang=None,
+                 idx=None, es_ultim=False, bpm_hint=None):
         super().__init__(parent)
         self._wav = wav
         self._durada = float(durada)
@@ -91,19 +97,69 @@ class FilTempoTrams(QThread):
         self._max = bpm_max
         self._pref = preferit
         self._beat_unit = beat_unit
+        self._motor = motor
+        self._sens = float(sensibilitat)
+        self._abast = str(abast or "tot")
+        self._rang = tuple(rang) if rang else None
+        self._idx = idx
+        self._es_ultim = bool(es_ultim)
+        self._bpm_hint = bpm_hint
 
     def log(self, t):
         self.missatge.emit(str(t))
 
+    def _detecta_beats(self):
+        kw = dict(
+            motor=self._motor, sensibilitat=self._sens,
+            bpb=self._num, den=self._den, bpm_hint=self._bpm_hint,
+            bpm_min=self._min, bpm_max=self._max, preferit=self._pref,
+            beat_unit=self._beat_unit, log=self.log, nomes_beats=True,
+        )
+        if self._rang is not None:
+            ini, fi = float(self._rang[0]), float(self._rang[1])
+            return beats_mod.detecta_rang(self._wav, ini, fi, **kw)
+        return beats_mod.detecta(self._wav, **kw)
+
     def run(self):
-        res = {"trams": [], "bpm_base": None}
+        res = {"trams": [], "bpm_base": None, "beats": [], "downbeats": [],
+               "abast": self._abast, "rang": self._rang, "idx": self._idx,
+               "motor": self._motor, "sensibilitat": self._sens,
+               "beat_unit": self._beat_unit}
         try:
-            trams, base = pipeline.detecta_tempo_per_trams(
-                self._wav, self.log, self._durada, num=self._num,
-                den=self._den, cada_compassos=self._cada,
-                tolerancia=self._tol, bpm_min=self._min, bpm_max=self._max,
-                preferit=self._pref, beat_unit=self._beat_unit)
-            res = {"trams": trams, "bpm_base": base}
+            if self._motor:
+                det = self._detecta_beats()
+                bts = [float(t) for t in (det.get("beats") or ())]
+                dbs = [float(t) for t in (det.get("downbeats") or ())]
+                if self._rang is not None:
+                    ini, fi = float(self._rang[0]), float(self._rang[1])
+                    bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
+                    dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
+                    locals_b = [t - ini for t in bts]
+                    trams_loc, avisos = pipeline.mapa_tempo_de_beats(
+                        locals_b, fi - ini, num=self._num, den=self._den,
+                        cada_compassos=self._cada, tolerancia=self._tol,
+                        beat_unit=self._beat_unit,
+                        permet_ultim_fraccionari=self._es_ultim)
+                    trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
+                             for (a, b, bpm, n, d) in trams_loc]
+                else:
+                    trams, avisos = pipeline.mapa_tempo_de_beats(
+                        bts, self._durada, num=self._num, den=self._den,
+                        cada_compassos=self._cada, tolerancia=self._tol,
+                        beat_unit=self._beat_unit,
+                        permet_ultim_fraccionari=True)
+                for aviso in avisos:
+                    self.log(f"mapa: {aviso}")
+                res.update({"trams": trams, "beats": bts, "downbeats": dbs,
+                            "bpm_base": det.get("bpm")})
+            else:
+                trams, base = pipeline.detecta_tempo_per_trams(
+                    self._wav, self.log, self._durada, num=self._num,
+                    den=self._den, cada_compassos=self._cada,
+                    tolerancia=self._tol, bpm_min=self._min,
+                    bpm_max=self._max, preferit=self._pref,
+                    beat_unit=self._beat_unit)
+                res.update({"trams": trams, "bpm_base": base})
         except Exception as e:  # noqa: BLE001
             self.log(f"tempo per trams: ERROR ({e})")
         self.feta.emit(res)

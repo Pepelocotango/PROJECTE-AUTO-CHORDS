@@ -357,6 +357,31 @@ def detecta_tempo_per_trams(wav_path, log, durada, num=4, den=4,
     return trams, base
 
 
+def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
+                        tolerancia=0.01, beat_unit=None,
+                        permet_ultim_fraccionari=False):
+    """Construeix un mapa de trams a partir de **beats ja detectats**.
+
+    És la meitat pura de «Detecta el tempo per trams»: agrupa els beats en
+    blocs de `cada_compassos` compassos, deriva un BPM per bloc i força un
+    **N enter** per tram (excepte l'últim si `permet_ultim_fraccionari`).
+    No toca la GUI ni desa res. Retorna `(trams, avisos)`; `([], avisos)` si
+    no hi ha prou beats.
+    """
+    durada = float(durada or 0.0)
+    beats = [float(t) for t in (beats or ())]
+    trams, _offset = tempo.beats_a_trams(
+        beats, durada, num=int(num), den=int(den),
+        cada_compassos=int(cada_compassos), tolerancia=float(tolerancia),
+        offset=None, beat_unit=beat_unit)
+    if not trams:
+        return [], []
+    trams, _ns, avisos = tempo_map.ajusta_compassos_sencers(
+        trams, estricte=False,
+        permet_ultim_fraccionari=bool(permet_ultim_fraccionari))
+    return trams, list(avisos)
+
+
 def _bpm_consens(wav_path, log, bpm_min, bpm_max, preferit):
     """Consens: si el nostre motor i el qm coincideixen, confiança alta.
 
