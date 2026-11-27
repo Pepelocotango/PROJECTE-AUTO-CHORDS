@@ -6,7 +6,8 @@
 > descripció de producte. Tot en català · **GPL-3.0-or-later**.
 >
 > **v0.9.4** · Estat: **flux de producte estable (almenys a Linux)** · **punt de
-> recuperació** per a futures iteracions · Suite local verificada: **1.727 tests** (1 omès) i `pyflakes` net. El recompte viu és al CI.
+> recuperació** per a futures iteracions · Última `make check` completa:
+> **1.821 tests** (1 omès) i `pyflakes` net; el recompte viu és al CI.
 >
 > 📌 Aquest fitxer és el full **viu**. L'històric (Fases A–E, anàlisi multi-SO,
 > graella/PPQ, obertura tecnològica, brainstorms originals, notes…) és a
@@ -55,8 +56,13 @@ de la GUI**; l'embolcall (avui **PyQt5**) es pot canviar. Restricció:
 > incrementalment). L'historial de canvis és al [`CHANGELOG.md`](CHANGELOG.md);
 > l'abast de producte, a [`AGENTS.md`](AGENTS.md).
 
-**Relleu 2026-11-27 — tempo per trams, marcadors amb text i info_box:**
+**Relleu 2026-11-27 — tempo per trams, metrònom «Temps», marcadors amb text i info_box:**
 
+- **Metrònom «Temps»**: el patró clica sempre el **denominador** (`4/den`) de
+  cada tram i accentua **només el temps 1**; `Auto` continua clicant la unitat
+  de pols del tram i accentuant compàs i grup. Així `6/8` → 6 corxeres,
+  `3/8` → 3, `9/8` → 9 i `12/8` → 12. Tests de regressió i tooltip/docs
+  actualitzats.
 - **Detecta el tempo per trams**: diàleg amb **sliders** (sensibilitat,
   deriva, mín/màx de compassos, cada N, fusió **0–0,100 %**) i espai
   d'informació **fix**; totes les opcions es poden modificar. Tres modes:
@@ -90,11 +96,14 @@ Smart Tempo, Melodyne, REAPER/ReaWarp, TempoSync i Music Charts Tools;
 dissecció de codi obert (ReaWarp, ReaBeat, MADMOM, Beat This!) i idees
 d'implementació P0–P3 a `docs/recerca/software per comparar.md`.
 
-**Estat verificat:** `make check` complet local (2026-11-27) amb **1.821
-tests** (1 omès), `pyflakes` net i tots els `docs-check` OK. Versió **0.9.4**,
-sense push.
+**Estat verificat:** canvi del metrònom verificat amb `make compile`,
+`make lint`, `make docs-check` i `MetronomTests` (32 OK). L'última `make check`
+completa local (2026-11-27, abans d'este canvi) tenia **1.821 tests** (1 omès),
+`pyflakes` net i tots els `docs-check` OK. La suite sencera posterior queda
+pendent d'executar amb OK de l'operador. Versió **0.9.4**, sense push.
 
 **Pendent:**
+- Executar `make check` sencer després del canvi del metrònom (cal OK).
 - Publicar `v0.9.4` quan l'operador ho ordene (tags locals sense pujar).
 - Fase 10: motor de detecció amb corpus real (bloquejat pel corpus manual).
 - Fase 12: congelació, higiene i CI; CI automàtic en push/PR encara no activat.
@@ -109,6 +118,8 @@ sense push.
 camp. Els candaus són globals, màxim dos; l'anàlisi automàtica no en queda
 bloquejada. L'export usa sempre la unitat del tram 0. Els marcadors són
 anotacions independents (ara amb text) i no influeixen en tempo/estructura.
+Al metrònom, `Auto` = pols del tram + accents de compàs/grup i `Temps` =
+denominador + accent només al 1.
 
 ### Pla de compassos compostos (tancat 2026-11-13)
 
