@@ -137,6 +137,27 @@ class TempoMixin:
             return bpm_unit_mod.DEFECTE
         return bpm_unit_mod.unitat_per_defecte(num, den, agr)
 
+    def _unitats_explicites(self, trams):
+        """Unitats triades explícitament, sense les derivades del compàs.
+
+        `unitat_de_tram()` torna sempre una unitat (explícita o derivada). Als
+        recalculs que poden canviar el compàs, una unitat derivada no ha de
+        viatjar com si fóra una restricció de l'usuari: el motor ha de poder
+        triar el compàs nou i `_reseteja_compas_canviat()` derivarà la unitat.
+        """
+        out = {}
+        for j, tr in enumerate(trams or ()):
+            unit = self.unitat_de_tram(tr)
+            try:
+                num, den = int(tr[3]), int(tr[4])
+            except (TypeError, ValueError, IndexError):
+                continue
+            derivada = bpm_unit_mod.unitat_per_defecte(
+                num, den, getattr(tr, "agrupacio", "") or "")
+            if unit != derivada:
+                out[j] = unit
+        return out
+
     def _valida_unitat_tram(self, tram, context="Tempo"):
         """L3: la unitat del tram ha d'encaixar amb el compàs resultant."""
         unit = self.unitat_de_tram(tram)
@@ -1288,8 +1309,7 @@ class TempoMixin:
         trams = self._trams_map()
         if not (0 <= idx < len(trams)):
             return
-        unitats = {j: self.unitat_de_tram(tr)
-                   for j, tr in enumerate(trams)}
+        unitats = self._unitats_explicites(trams)
         if str(vora).strip().lower() == "cos":
             avisos = []
             try:

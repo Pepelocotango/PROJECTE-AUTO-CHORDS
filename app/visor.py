@@ -2676,6 +2676,15 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         if preserva_rubato:
             origen = (self.tempo_trams or []) if antics is None else antics
             fi = mapa_tempo.reenganxa_metadades(origen, fi)
+        # Si l'operació conserva el nombre de trams (eliminació), adapta la
+        # unitat dels que hagen canviat de compàs. Sense això, reenganxar les
+        # metadades podia deixar, p. ex., un 4/4 amb negra_punt.
+        if antics is not None and len(antics) == len(fi):
+            try:
+                fi = self._reseteja_compas_canviat(antics, fi)
+            except ValueError as e:
+                self.avis_editor(f"{msg}: {e}")
+                return False
         # Estes operacions (elimina/fusiona) poden canviar el nombre de trams
         # encara que el mapa tinga rubatos; la preservació de dalt manté el
         # tipus i el guard genèric no ha de bloquejar el gest de l'usuari.

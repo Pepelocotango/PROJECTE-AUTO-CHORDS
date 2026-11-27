@@ -6251,32 +6251,44 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertIn("180.00", d.lb_info.text())
         d.deleteLater()
 
-    def test_totes_les_opcions_son_modificables(self):
+    def test_camps_actius_segons_mode(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
-        for w in (d.sp_sens, d.sp_eps, d.sp_min, d.sp_max, d.sp_cada,
-                  d.sp_tol):
+        modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
+        self.assertEqual(modes, ["adaptatiu", "fixa", "encaix"])
+        # Per defecte: graella fixa → cada/fusió actius; deriva/mín/màx no.
+        self.assertEqual(d.mode(), "fixa")
+        for w in (d.sp_cada, d.sp_tol):
             self.assertTrue(w.isEnabled())
+        for w in (d.sp_eps, d.sp_min, d.sp_max):
+            self.assertFalse(w.isEnabled())
         d.sp_sens.setValue(80)
         self.assertAlmostEqual(d.sensibilitat(), 80.0)
+        d.sp_cada.setValue(8)
+        self.assertEqual(d.valors()[0], 8)
+        d.sp_tol.setValue(5)
+        self.assertAlmostEqual(d.valors()[1], 0.00005, places=9)
+        # Adaptativa → deriva/mín/màx actius; cada/fusió no.
+        d.cb_mode.setCurrentIndex(d.cb_mode.findData("adaptatiu"))
+        self.assertEqual(d.mode(), "adaptatiu")
+        for w in (d.sp_eps, d.sp_min, d.sp_max):
+            self.assertTrue(w.isEnabled())
+        for w in (d.sp_cada, d.sp_tol):
+            self.assertFalse(w.isEnabled())
         d.sp_eps.setValue(60)
         self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
         d.sp_min.setValue(10)
         self.assertEqual(d.min_compassos(), 10)
         self.assertGreaterEqual(d.max_compassos(), 10)
-        d.sp_cada.setValue(8)
-        self.assertEqual(d.valors()[0], 8)
-        d.sp_tol.setValue(5)
-        self.assertAlmostEqual(d.valors()[1], 0.00005, places=9)
-        # Rang ampliat: 0–0,100 % (abans 0,010 %).
-        d.sp_tol.setValue(100)
-        self.assertAlmostEqual(d.valors()[1], 0.001, places=9)
-        self.assertEqual(d.mode(), "fixa")
-        modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
-        self.assertEqual(modes, ["adaptatiu", "fixa", "encaix"])
+        # Encaixa → com graella fixa.
         d.cb_mode.setCurrentIndex(d.cb_mode.findData("encaix"))
         self.assertEqual(d.mode(), "encaix")
-        d.cb_mode.setCurrentIndex(d.cb_mode.findData("adaptatiu"))
-        self.assertEqual(d.mode(), "adaptatiu")
+        for w in (d.sp_cada, d.sp_tol):
+            self.assertTrue(w.isEnabled())
+        for w in (d.sp_eps, d.sp_min, d.sp_max):
+            self.assertFalse(w.isEnabled())
+        # Rang de fusió ampliat: 0–0,100 %.
+        d.sp_tol.setValue(100)
+        self.assertAlmostEqual(d.valors()[1], 0.001, places=9)
         d.deleteLater()
 
     def test_valors_al_extrem_i_fusio_acotada(self):
@@ -6773,6 +6785,50 @@ class TestAncoratgesFinestra(unittest.TestCase):
         w._lock_buttons["bpm"].click()
         self.assertTrue(w._lock_buttons["compas"].isEnabled())
         self.assertFalse(w._bloquejos_tempo["bpm"])
+
+    def test_drag_no_pasa_unitats_derivades_com_a_explicites(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        trams = [
+            mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4", "",
+                                5.0, "negra"),
+            mapa_tempo.TramMapa(10.0, 20.0, 120.0, "normal", "4/4", "",
+                                5.0, "negra"),
+            mapa_tempo.TramMapa(20.0, 30.0, 120.0, "normal", "6/8", "",
+                                5.0, "negra_punt"),
+            mapa_tempo.TramMapa(30.0, 60.0, 120.0, "normal", "4/4", "",
+                                15.0, "negra"),
+        ]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+        vist = {}
+        original = tm.mou_tram_sencer
+
+        def _fake(*args, **kwargs):
+            vist["unitats"] = kwargs.get("unitats")
+            return original(*args, **kwargs)
+
+        with patch.object(tm, "mou_tram_sencer", _fake):
+            vr._on_tempo_mogut(1, "cos", 12.0)
+        self.assertEqual(vist.get("unitats"), {})
+
+    def test_eliminar_tram_adapta_unitat_del_vei(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        trams = [
+            mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4", "",
+                                5.0, "negra"),
+            mapa_tempo.TramMapa(10.0, 20.0, 120.0, "normal", "4/4", "",
+                                5.0, "negra"),
+            mapa_tempo.TramMapa(20.0, 30.0, 120.0, "normal", "6/8", "",
+                                5.0, "negra_punt"),
+            mapa_tempo.TramMapa(30.0, 60.0, 120.0, "normal", "4/4", "",
+                                15.0, "negra"),
+        ]
+        self.assertTrue(vr.aplica_tempo_trams(trams))
+        self.assertTrue(vr._elimina_tram(1))
+        vei = vr.tempo_trams[1]
+        self.assertEqual(vei.compassos, "5/8")
+        self.assertEqual(vei.beat_unit, "corxera")
 
     def test_el_marcador_es_independent_del_tempo_i_de_l_estructura(self):
         """Els marcadors són anotacions: no viatgen amb fronteres ni moren amb elles."""

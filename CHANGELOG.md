@@ -5,6 +5,21 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Diàleg de tempo: controls actius segons el mode (2026-11-27)
+- En **Adaptativa** s'activen deriva i mín/màx de compassos; «Nova mesura
+  cada» i «Fusió» queden desactivats (no s'apliquen).
+- En **Graella fixa** i **Encaixa** s'activen «Nova mesura cada» i «Fusió»;
+  deriva/mín/màx queden desactivats.
+- Ajuda contextual sota el formulari i tooltips corregits (la fusió també
+  s'aplica a Encaixa).
+
+### Corregit — Unitats derivades en drags i eliminació (2026-11-26)
+- Els drags només passen al recalcul les unitats de pols **explícites**; les
+  derivades es deixen adaptar al compàs nou.
+- En eliminar un tram, la unitat del veí absorbit es rederiva o es valida
+  després de reenganxar les metadades; ja no pot quedar un compàs amb una
+  unitat incompatible.
+
 ### Afegit — Mode «Encaixa a beats» (minimax) (2026-11-26)
 - Nou mode al diàleg de tempo per trams: manté la segmentació de la graella
   fixa, però el BPM de cada tram s'**ajusta per minimax** als beats detectats
