@@ -1,8 +1,10 @@
-"""Diàleg de detecció de tempo per trams."""
-from PyQt5.QtCore import Qt
+"""Diàlegs de detecció de tempo per trams."""
+import time
+
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
-    QSlider, QVBoxLayout, QWidget,
+    QProgressBar, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from app import bpm_unit
@@ -13,18 +15,22 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     """«Detecta el tempo per trams»: mapa de BPM cada N compassos.
 
     És l'acció automàtica per a cançons amb **tempo variable**: es detecta un
-    BPM cada `cada` compassos (per defecte 62, pensat per a obtindre un sol
-    tram en temes de tempo constant) i les fronteres cauen sempre en una línia
-    de compàs. Els veïns amb un BPM quasi igual es fusionen.
+    BPM cada `cada` compassos (per defecte 62 en mapes de 2+ trams i 4 en el
+    cas d'un sol tram) i les fronteres cauen sempre en una línia de compàs.
+    Els veïns amb un BPM quasi igual es fusionen. En 2+ trams el primer és
+    manual i el detector usa el compàs/pols del tram principal.
 
     L'usuari tria l'**abast** (tota la cançó o només el clip de tempo
     seleccionat) i el **motor** de beats (Queen Mary amb compassos, només
     beats, o l'intern), amb la sensibilitat del detector.
     """
 
-    def __init__(self, parent, durada=0.0, num=4, den=4, cada=62,
-                 tolerancia=0.01, unit=None, te_clip=False, clip_info=None):
+    def __init__(self, parent, durada=0.0, num=4, den=4, cada=None,
+                 tolerancia=0.5, unit=None, te_clip=False, clip_info=None,
+                 un_sol_tram=False):
         super().__init__(parent)
+        if cada is None:
+            cada = 4 if un_sol_tram else 62
         self.setWindowTitle("Detecta el tempo per trams")
         self.setMinimumWidth(520)
         self.setSizeGripEnabled(False)
@@ -50,12 +56,13 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_motor.addItem("Queen Mary (beats + compassos)", "qm")
         self.cb_motor.addItem("Queen Mary (només beats)", "qm_beats")
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
-        self.cb_motor.setCurrentIndex(self.cb_motor.findData("qm_beats"))
+        self.cb_motor.setCurrentIndex(
+            self.cb_motor.findData("nostre" if un_sol_tram else "qm"))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
-            "«Només beats» (per defecte) és el grid que encaixa amb el "
-            "calibratge manual; «beats + compassos» ancora les fronteres als "
-            "downbeats de QM; «nostre» és el motor intern, més ràpid.")
+            "«Beats + compassos» (per defecte en 2+ trams) ancora les "
+            "fronteres als downbeats de QM; «només beats» és més ràpid; "
+            "«nostre» (per defecte en un sol tram) és el motor intern.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSlider(Qt.Horizontal)
@@ -73,12 +80,13 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
         self.cb_mode.addItem("Graella fixa (cada N compassos)", "fixa")
         self.cb_mode.addItem("Encaixa a beats (minimax)", "encaix")
-        self.cb_mode.setCurrentIndex(self.cb_mode.findData("fixa"))
+        self.cb_mode.setCurrentIndex(
+            self.cb_mode.findData("fixa" if un_sol_tram else "encaix"))
         self.cb_mode.setToolTip(
             "Adaptativa tria trams de durada variable amb deriva màxima. La "
             "graella fixa mesura un BPM cada N compassos. «Encaixa a beats» "
             "fa la mateixa graella però ajusta el BPM de cada tram per "
-            "minimax als beats detectats (no el deriva dels extrems).")
+            "minimax als beats detectats (per defecte en 2+ trams).")
         form.addRow("Mode:", self.cb_mode)
 
         self.sp_eps = QSlider(Qt.Horizontal)
@@ -132,15 +140,15 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.fila_cada = self._fila(self.sp_cada, self.lb_cada)
         form.addRow("Nova mesura cada:", self.fila_cada)
 
-        # Fusió: 0–100 (xifra en mil·lèsimes de %, màxim 0,100 %).
+        # Fusió: 0–1000 (xifra en mil·lèsimes de %, màxim 1,000 %).
         self.sp_tol = QSlider(Qt.Horizontal)
-        self.sp_tol.setRange(0, 100)
+        self.sp_tol.setRange(0, 1000)
         _tol_v = self._tol_slider(tolerancia)
         self.sp_tol.setValue(_tol_v)
         self.sp_tol.setToolTip(
             "Els trams veïns amb menys diferència de BPM es fusionen en un de "
-            "sol (graella fixa i encaixa). Per defecte 0,010 %; es pot apujar "
-            "fins a 0,100 %.")
+            "sol (graella fixa i encaixa). Per defecte 0,500 %; es pot "
+            "apujar fins a 1,000 % o baixar per conservar canvis petits.")
         self.lb_tol = QLabel(f"{_tol_v / 1000.0:.3f} %")
         self.sp_tol.valueChanged.connect(
             lambda v: self.lb_tol.setText(f"{v / 1000.0:.3f} %"))
@@ -244,12 +252,12 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
     @staticmethod
     def _tol_slider(valor):
-        """Percent (ja en %) → valor del slider (0–100 = 0–0,100 %)."""
+        """Percent (ja en %) → valor del slider (0–1000 = 0–1,000 %)."""
         try:
             v = float(valor)
         except (TypeError, ValueError):
-            v = 0.01
-        return max(0, min(100, int(round(max(0.0, min(0.1, v)) * 1000))))
+            v = 0.5
+        return max(0, min(1000, int(round(max(0.0, min(1.0, v)) * 1000))))
 
     def valors(self):
         """`(cada_compassos, tolerancia_fraccio)`."""
@@ -287,3 +295,93 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     def max_compassos(self):
         """Màxim de compassos per tram (mai menor que el mínim)."""
         return max(self.min_compassos(), int(self.sp_max.value()))
+
+
+class DialegProgresTempo(QDialog):
+    """Finestra de progrés mentre corre «Detecta el tempo per trams».
+
+    És **window-modal** (bloqueja la finestra principal, no l'app) i mostra
+    una barra indeterminada, el temps transcorregut i l'últim missatge del
+    motor. Es tanca sola en acabar o en cancel·lar; el botó de cancel·lar és
+    cooperatiu: el fil acaba el pas actual (el Vamp no es pot interrompre) i
+    després s'atura.
+    """
+    cancelat = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Detecta el tempo per trams")
+        self.setWindowModality(Qt.WindowModal)
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self.setSizeGripEnabled(False)
+        lay = QVBoxLayout(self)
+        self.lb_estat = QLabel("Preparant la detecció…")
+        self.lb_estat.setWordWrap(True)
+        self.lb_estat.setFixedHeight(48)
+        self.lb_estat.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        lay.addWidget(self.lb_estat)
+        self.barra = QProgressBar()
+        self.barra.setRange(0, 0)
+        self.barra.setTextVisible(False)
+        lay.addWidget(self.barra)
+        self.lb_temps = QLabel("0 s")
+        self.lb_temps.setObjectName("secundari")
+        lay.addWidget(self.lb_temps)
+        nota = QLabel(
+            "La finestra es tancarà sola quan acabe. El botó «Cancel·la» "
+            "atura la detecció en acabar el pas actual.")
+        nota.setObjectName("secundari")
+        nota.setWordWrap(True)
+        lay.addWidget(nota)
+        fila = QHBoxLayout()
+        fila.addStretch(1)
+        self.bt_cancel = QPushButton("Cancel·la")
+        self.bt_cancel.setToolTip(
+            "Atura la detecció en acabar el pas actual i tanca la finestra.")
+        self.bt_cancel.clicked.connect(self._cancel)
+        fila.addWidget(self.bt_cancel)
+        lay.addLayout(fila)
+        self._t0 = time.monotonic()
+        self._base = "Preparant la detecció…"
+        self._acabat = False
+        self._cancelat = False
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._actualitza)
+        self._timer.start(1000)
+        self._actualitza()
+
+    def set_missatge(self, text):
+        """Actualitza el missatge sense allargar la finestra."""
+        if self._acabat or self._cancelat:
+            return
+        t = str(text or "").strip()
+        if t:
+            self._base = t
+            self.lb_estat.setText(t)
+
+    def _actualitza(self):
+        self.lb_temps.setText(f"{int(time.monotonic() - self._t0)} s")
+
+    def _cancel(self):
+        if self._acabat or self._cancelat:
+            return
+        self._cancelat = True
+        self._base = "Aturant… (s'acabarà el pas actual)"
+        self.lb_estat.setText(self._base)
+        self.bt_cancel.setEnabled(False)
+        self.cancelat.emit()
+
+    def marca_acabat(self):
+        """El fil ha acabat: deixa tancar la finestra."""
+        self._acabat = True
+        self._timer.stop()
+        self.bt_cancel.setEnabled(False)
+
+    def closeEvent(self, ev):
+        # La X no ha de deixar el fil orfe: equival a cancel·lar.
+        if not self._acabat:
+            ev.ignore()
+            self._cancel()
+        else:
+            super().closeEvent(ev)

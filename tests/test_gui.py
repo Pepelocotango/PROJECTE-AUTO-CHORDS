@@ -6238,13 +6238,15 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        # Defecte pensat per a un tema de tempo constant: un sol tram.
-        self.assertEqual(d.valors(), (62, 0.0001))
+        # Defecte multi-tram: QM (beats + compassos), encaix, cada 62 i
+        # fusió 0,500 % (calibratge 2026-11-27 sobre tot el corpus).
+        self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra")
-        self.assertEqual(d.motor(), "qm_beats")
+        self.assertEqual(d.motor(), "qm")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
-        self.assertEqual(d.mode(), "fixa")
+        self.assertEqual(d.mode(), "encaix")
+        self.assertEqual(d.sp_tol.value(), 500)
         self.assertAlmostEqual(d.tolerancia_ms(), 25.0)
         self.assertEqual(d.min_compassos(), 2)
         self.assertGreaterEqual(d.max_compassos(), d.min_compassos())
@@ -6255,8 +6257,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
         modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
         self.assertEqual(modes, ["adaptatiu", "fixa", "encaix"])
-        # Per defecte: graella fixa → cada/fusió actius; deriva/mín/màx no.
-        self.assertEqual(d.mode(), "fixa")
+        # Per defecte: encaix → cada/fusió actius; deriva/mín/màx no.
+        self.assertEqual(d.mode(), "encaix")
         for w in (d.sp_cada, d.sp_tol):
             self.assertTrue(w.isEnabled())
         for w in (d.sp_eps, d.sp_min, d.sp_max):
@@ -6286,9 +6288,9 @@ class TestDialegTempoPerTrams(unittest.TestCase):
             self.assertTrue(w.isEnabled())
         for w in (d.sp_eps, d.sp_min, d.sp_max):
             self.assertFalse(w.isEnabled())
-        # Rang de fusió ampliat: 0–0,100 %.
-        d.sp_tol.setValue(100)
-        self.assertAlmostEqual(d.valors()[1], 0.001, places=9)
+        # Rang de fusió ampliat: 0–1,000 %.
+        d.sp_tol.setValue(1000)
+        self.assertAlmostEqual(d.valors()[1], 0.01, places=9)
         d.deleteLater()
 
     def test_valors_al_extrem_i_fusio_acotada(self):
@@ -6296,8 +6298,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                                         tolerancia=5.5)
         cada, tol = d.valors()
         self.assertEqual(cada, 1)
-        # La fusió s'acota a 0,1 % com a màxim (rang 0–0,100 %).
-        self.assertAlmostEqual(tol, 0.001, places=9)
+        # La fusió s'acota a 1,0 % com a màxim (rang 0–1,000 %).
+        self.assertAlmostEqual(tol, 0.01, places=9)
         d.deleteLater()
 
     def test_abast_clip_i_motor(self):
@@ -6308,9 +6310,9 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                   for i in range(d.cb_abast.count())]
         self.assertEqual(abasts, ["tot", "clip"])
         self.assertEqual(d.abast(), "clip")
-        self.assertEqual(d.motor(), "qm_beats")
-        d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm"))
         self.assertEqual(d.motor(), "qm")
+        d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
+        self.assertEqual(d.motor(), "qm_beats")
         d.sp_sens.setValue(80)
         self.assertAlmostEqual(d.sensibilitat(), 80.0)
         d.deleteLater()
@@ -6328,8 +6330,9 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
         self.assertEqual(motors, ["qm", "qm_beats", "nostre"])
-        # Per defecte, QM només beats (el grid del calibratge manual a 97,88).
-        self.assertEqual(d.motor(), "qm_beats")
+        # Per defecte multi-tram, QM (beats + compassos); el calibratge
+        # 2026-11-27 el tria per a 2+ trams.
+        self.assertEqual(d.motor(), "qm")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.deleteLater()
@@ -6347,10 +6350,81 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.unitat(), "corxera")
         d.deleteLater()
 
+    def test_fil_tempo_cancel_lat_atura_abans_de_detectar(self):
+        from app import feines
+        vist = []
+        fil = feines.FilTempoTrams(
+            "no-existeix.wav", 10.0, 4, 4, 4, 0.005, motor="qm",
+            sensibilitat=50.0, beat_unit="negra")
+        fil.cancelat.connect(lambda: vist.append(1))
+        fil.cancel_la()
+        fil.run()
+        self.assertEqual(vist, [1])
+
+    def test_progres_tempo_mostra_estat_i_cancel_lat(self):
+        d = dialegs.DialegProgresTempo(None)
+        self.assertEqual(d.lb_temps.text(), "0 s")
+        d.set_missatge("beats: motor QM")
+        self.assertIn("QM", d.lb_estat.text())
+        vist = []
+        d.cancelat.connect(lambda: vist.append(1))
+        d.bt_cancel.click()
+        self.assertEqual(vist, [1])
+        self.assertFalse(d.bt_cancel.isEnabled())
+        self.assertIn("Aturant", d.lb_estat.text())
+        d.marca_acabat()
+        d.close()
+        d.deleteLater()
+
+    def test_un_sol_tram_usa_nostre_fixa_c4_fusio_mig(self):
+        d = dialegs.DialegTempoPerTrams(
+            None, durada=60.0, num=6, den=8, unit="negra_punt",
+            un_sol_tram=True)
+        self.assertEqual(d.motor(), "nostre")
+        self.assertEqual(d.mode(), "fixa")
+        self.assertEqual(d.valors(), (4, 0.005))
+        self.assertEqual(d.unitat(), "negra_punt")
+        self.assertEqual(d.sp_tol.value(), 500)
+        d.deleteLater()
+
     def test_6_8_per_defecte_segueix_negra_amb_punt(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0, num=6, den=8)
         self.assertEqual(d.unitat(), "negra_punt")
         d.deleteLater()
+
+
+class _ProgresFals:
+    """Substitut lleuger del popup de progrés per als tests de fil."""
+
+    class _Senyal:
+        def connect(self, *a, **k):
+            pass
+
+    def __init__(self, *a, **k):
+        self.cancelat = self._Senyal()
+        self.missatges = []
+        self.tancat = False
+
+    def show(self):
+        pass
+
+    def raise_(self):
+        pass
+
+    def activateWindow(self):
+        pass
+
+    def set_missatge(self, text):
+        self.missatges.append(text)
+
+    def marca_acabat(self):
+        pass
+
+    def accept(self):
+        self.tancat = True
+
+    def deleteLater(self):
+        pass
 
 
 class TestTempoPerTramsGui(unittest.TestCase):
@@ -6433,7 +6507,8 @@ class TestTempoPerTramsGui(unittest.TestCase):
                 return "negra"
 
         with patch.object(app_main, "FilTempoTrams", _FilFals), \
-                patch.object(dialegs, "DialegTempoPerTrams", _DlgOK):
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgOK), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
             w._detecta_tempo_per_trams()
         try:
             self.assertEqual(len(capturat), 1)
@@ -6448,6 +6523,85 @@ class TestTempoPerTramsGui(unittest.TestCase):
             # El fil no s'ha arrencat mai (start és no-op): n'hi ha prou de
             # deixar-lo anar. Un `deleteLater()` d'un QThread ací acaba en un
             # DeferredDelete dins del teardown d'un altre test → segfault.
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
+    def test_tot_usa_el_compas_i_el_pols_del_tram_principal(self):
+        w = self.w
+        vr = w.visor_ref
+        self.assertTrue(vr.aplica_tempo_trams([
+            (0.0, 2.5, 120.0, 1, 4),
+            (2.5, 20.0, 120.0, 6, 8)]))
+        # El compàs global és el del primer tram (manual): 1/4.
+        self.assertEqual(int(vr.bpb), 1)
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                vist["num"] = k.get("num")
+                vist["den"] = k.get("den")
+                vist["unit"] = k.get("unit")
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.001)
+
+            def unitat(self):
+                return "corxera"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "qm_beats"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "fixa"
+
+            def tolerancia_ms(self):
+                return 25.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        capturat = []
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                capturat.append((num, den, cada, tol, kw))
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            # «Tota la cançó» ignora el primer tram manual: compàs 6/8 i pols
+            # de corxera (denominador), no el 1/4 global.
+            self.assertEqual((vist["num"], vist["den"], vist["unit"]),
+                             (6, 8, "negra_punt"))
+            self.assertEqual(len(capturat), 1)
+            num, den, cada, tol, kw = capturat[0]
+            self.assertEqual((num, den, cada), (6, 8, 62))
+            self.assertAlmostEqual(tol, 0.001)
+            self.assertEqual(kw.get("beat_unit"), "corxera")
+            self.assertAlmostEqual(kw.get("bpm_hint"), 120.0)
+            self.assertTrue(kw.get("es_ultim"))
+            self.assertEqual(kw.get("abast"), "tot")
+        finally:
             fil = w._fil_trams
             w._fil_trams = None
             if fil is not None:
@@ -6500,7 +6654,8 @@ class TestTempoPerTramsGui(unittest.TestCase):
                 return 16
 
         with patch.object(app_main, "FilTempoTrams", _FilFals), \
-                patch.object(dialegs, "DialegTempoPerTrams", _DlgOK):
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgOK), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
             w._detecta_tempo_per_trams()
         try:
             self.assertEqual(len(capturat), 1)
@@ -6511,6 +6666,90 @@ class TestTempoPerTramsGui(unittest.TestCase):
             self.assertEqual(kw.get("min_compassos"), 2)
             self.assertEqual(kw.get("max_compassos"), 16)
             self.assertAlmostEqual(kw.get("sensibilitat"), 70.0)
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
+    def test_un_sol_tram_usa_el_model_i_el_motor_nostre(self):
+        w = self.w
+        vr = w.visor_ref
+        self.assertTrue(vr.aplica_tempo_trams([
+            (0.0, 20.0, 120.0, 6, 8)]))
+        self.assertEqual(len(vr.tempo_trams), 1)
+        self.assertEqual(int(vr.bpb), 6)
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                vist["num"] = k.get("num")
+                vist["den"] = k.get("den")
+                vist["unit"] = k.get("unit")
+                vist["cada"] = k.get("cada")
+                vist["un_sol_tram"] = k.get("un_sol_tram")
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (4, 0.005)
+
+            def unitat(self):
+                return "negra_punt"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "nostre"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "fixa"
+
+            def tolerancia_ms(self):
+                return 25.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        capturat = []
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                capturat.append((num, den, cada, tol, kw))
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            # Amb un sol tram mana eixe tram i la unitat per defecte del
+            # compàs (6/8 → negra amb punt), no el denominador (corxera).
+            self.assertEqual((vist["num"], vist["den"], vist["unit"]),
+                             (6, 8, "negra_punt"))
+            self.assertIsNone(vist["cada"])
+            self.assertTrue(vist["un_sol_tram"])
+            self.assertEqual(len(capturat), 1)
+            num, den, cada, tol, kw = capturat[0]
+            self.assertEqual((num, den, cada), (6, 8, 4))
+            self.assertAlmostEqual(tol, 0.005)
+            self.assertEqual(kw.get("motor"), "nostre")
+            self.assertEqual(kw.get("mode"), "fixa")
+            self.assertEqual(kw.get("beat_unit"), "negra_punt")
+            self.assertAlmostEqual(kw.get("bpm_hint"), 120.0)
+            self.assertTrue(kw.get("es_ultim"))
+            self.assertEqual(kw.get("abast"), "tot")
         finally:
             fil = w._fil_trams
             w._fil_trams = None

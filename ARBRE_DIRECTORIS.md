@@ -72,7 +72,7 @@ PROJECTE AUTO CHORDS/
 │   ├── dialeg_quadratura.py      🟢  # Diàleg per quadrar els extrems de la còpia WAV a compassos sencers.
 │   ├── dialeg_quantitza.py       🟢  # Diàleg de quantització a la graella.
 │   ├── dialeg_tall_qm.py         🟢  # Diàleg conjunt per triar les opcions d'un tall amb Beats QM.
-│   ├── dialeg_tempo_per_trams.py 🟢  # Diàleg de detecció de tempo per trams.
+│   ├── dialeg_tempo_per_trams.py 🟢  # Diàlegs de detecció de tempo per trams.
 │   ├── dialeg_tram_tempo.py      🟢  # Diàleg per editar un tram de tempo/compàs.
 │   ├── dialeg_troba.py           🟢  # Diàleg de trobar i reemplaçar xifrats o etiquetes.
 │   ├── dialegs.py                🟢  # Façana dels diàlegs d'AUTO CHORDS.

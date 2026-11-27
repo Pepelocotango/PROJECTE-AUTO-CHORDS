@@ -57,6 +57,20 @@ def unitat_per_defecte(num, den, agrupacio=None):
     return _simple_per_den(den)
 
 
+def unitat_del_denominador(den):
+    """Unitat simple del denominador per al detector de beats.
+
+    A diferència de `unitat_per_defecte` (que en 6/8 tria la negra amb punt),
+    ací volem el pols que el detector QM seguix de debò: en 6/8, la corxera;
+    en 4/4, la negra. És el valor per defecte de «Pols que segueix el
+    detector» en detectar **tota la cançó**; l'usuari sempre el pot canviar.
+    """
+    try:
+        return _simple_per_den(int(den))
+    except (TypeError, ValueError):
+        return DEFECTE
+
+
 def normalitza(unitat):
     """Retorna una clau vàlida; qualsevol valor estrany cau a `negra`."""
     return unitat if unitat in UNITATS else DEFECTE

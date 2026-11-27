@@ -169,6 +169,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self.projecte = None
         self.dirty = False
         self._fil_trams = None                      # FilTempoTrams en curs
+        self._dlg_progres_trams = None              # popup de progrés
         self._fil_exporta_audio = None              # FeinaExportaAudio en curs
         self.recents = self._carrega_recents()
         self._info_msg_fins = 0.0                  # missatge transitori info box
@@ -1223,16 +1224,47 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         te_clip = (kind == "tempo" and vr is not None
                    and 0 <= idx < len(vr.tempo_trams or []))
         tr = vr.tempo_trams[idx] if te_clip else None
-        num = int(tr[3]) if te_clip else int(vr.bpb)
-        den = int(tr[4]) if te_clip else int(getattr(vr, "beat_type", 4) or 4)
-        unit = (vr.unitat_de_tram(tr) if te_clip else vr.unitat_objectiu())
+        # El primer tram és manual en mapes de 2+ trams. Si només n'hi ha un,
+        # també es puntua i mana eixe tram. En 2+ trams el detector usa el
+        # compàs/pols/BPM del tram principal (el compàs que ocupa més temps
+        # després del 1r; dins seu, el tram més llarg).
+        trams_tempo = list(vr.tempo_trams or ())
+        un_sol_tram = len(trams_tempo) == 1
+        main_tram = None
+        if un_sol_tram:
+            main_tram = trams_tempo[0]
+        elif len(trams_tempo) >= 2:
+            durada_per = {}
+            for t in trams_tempo[1:]:
+                clau = (int(t[3]), int(t[4]))
+                durada_per[clau] = (durada_per.get(clau, 0.0)
+                                    + float(t[1]) - float(t[0]))
+            if durada_per:
+                clau = max(durada_per, key=durada_per.get)
+                candidats = [t for t in trams_tempo[1:]
+                             if (int(t[3]), int(t[4])) == clau]
+                main_tram = max(candidats,
+                                key=lambda t: float(t[1]) - float(t[0]))
+        if te_clip:
+            num, den = int(tr[3]), int(tr[4])
+            unit = vr.unitat_de_tram(tr)
+        elif un_sol_tram:
+            num, den = int(main_tram[3]), int(main_tram[4])
+            unit = bpm_unit_mod.unitat_per_defecte(num, den)
+        elif main_tram is not None:
+            num, den = int(main_tram[3]), int(main_tram[4])
+            unit = vr.unitat_de_tram(main_tram)
+        else:
+            num, den = int(vr.bpb), int(getattr(vr, "beat_type", 4) or 4)
+            unit = bpm_unit_mod.unitat_per_defecte(num, den)
         clip_info = None
         if te_clip:
             clip_info = {"idx": int(idx),
                          "ini": float(tr[0]), "fi": float(tr[1])}
         dlg = dialegs.DialegTempoPerTrams(
             self, durada=durada, num=num, den=den, unit=unit,
-            te_clip=te_clip, clip_info=clip_info)
+            te_clip=te_clip, clip_info=clip_info,
+            un_sol_tram=un_sol_tram)
         if dlg.exec_() != QDialog.Accepted:
             return
         cada, tol = dlg.valors()
@@ -1247,15 +1279,27 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         if abast == "clip" and not te_clip:
             abast = "tot"
         rang = (float(tr[0]), float(tr[1])) if abast == "clip" else None
-        es_ultim = bool(abast == "clip"
-                        and idx == len(vr.tempo_trams or []) - 1)
+        # En «tota la cançó» l'últim tram pot ser fraccionari (com als mapes
+        # de referència); en un clip només si és l'últim del mapa.
+        es_ultim = True if abast == "tot" else bool(
+            idx == len(vr.tempo_trams or []) - 1)
         if abast == "clip":
             num, den = int(tr[3]), int(tr[4])
             bpm_hint = float(tr[2])
+        elif main_tram is not None:
+            num, den = int(main_tram[3]), int(main_tram[4])
+            bpm_hint = float(main_tram[2])
         else:
-            num = int(vr.bpb)
-            den = int(getattr(vr, "beat_type", 4) or 4)
+            num, den = int(vr.bpb), int(getattr(vr, "beat_type", 4) or 4)
             bpm_hint = self._transport_bpm()
+        # Si s'ha obert amb un clip però s'ha triat «tota la cançó», el pols
+        # per defecte és el del tram principal (el del clip pot no encaixar-hi).
+        # Amb un sol tram no es canvia: eixe tram és tot el mapa.
+        if abast == "tot" and te_clip and not un_sol_tram:
+            if main_tram is not None:
+                beat_unit = vr.unitat_de_tram(main_tram)
+            else:
+                beat_unit = bpm_unit_mod.unitat_per_defecte(num, den)
         self._atura_si_sona("detecció de tempo per trams")
         b = self.opcions.get("bpm", {})
         abast_txt = "clip seleccionat" if abast == "clip" else "tota la cançó"
@@ -1280,11 +1324,51 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
             max_compassos=int(max_c))
         fil.feta.connect(self._tempo_trams_fet)
-        fil.missatge.connect(self.registra)
+        fil.missatge.connect(self._progres_trams_missatge)
+        fil.cancelat.connect(self._tempo_trams_cancelat)
         fil.finished.connect(
-            lambda: (setattr(self, "_fil_trams", None), fil.deleteLater()))
+            lambda f=fil: self._tanca_fil_trams(f))
         self._fil_trams = fil
+        dlg = dialegs.DialegProgresTempo(self)
+        dlg.cancelat.connect(fil.cancel_la)
+        self._dlg_progres_trams = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
         fil.start()
+
+    def _progres_trams_missatge(self, text):
+        """El log del fil també alimenta el popup de progrés."""
+        self.registra(text)
+        dlg = getattr(self, "_dlg_progres_trams", None)
+        if dlg is not None:
+            try:
+                dlg.set_missatge(text)
+            except RuntimeError:
+                pass
+
+    def _tempo_trams_cancelat(self):
+        self.registra("Tempo per trams: detecció cancel·lada")
+        self.statusBar().showMessage(
+            "Detecció de tempo per trams cancel·lada", 6000)
+
+    def _tanca_progres_trams(self):
+        """Tanca el popup de progrés (idempotent)."""
+        dlg = getattr(self, "_dlg_progres_trams", None)
+        self._dlg_progres_trams = None
+        if dlg is not None:
+            try:
+                dlg.marca_acabat()
+                dlg.accept()
+                dlg.deleteLater()
+            except RuntimeError:
+                pass
+
+    def _tanca_fil_trams(self, fil):
+        self._tanca_progres_trams()
+        if getattr(self, "_fil_trams", None) is fil:
+            self._fil_trams = None
+        fil.deleteLater()
 
     def _tempo_trams_fet(self, res):
         """Arriba el mapa de tempo per trams.
@@ -1383,6 +1467,8 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             f"mapa de tempo per trams ({abast_txt}): {len(nous)} trams, "
             f"BPM base {base if base is None else round(base, 2)}"
             f" (rang {bpms[0]}–{bpms[-1]})")
+        self.statusBar().showMessage(
+            f"Tempo per trams: mapa aplicat ({len(nous)} trams)", 6000)
 
     def _detecta_tempo_mapa(self):
         """Acció de menú: infereix el mapa i avisa per pantalla si cal."""
@@ -1516,9 +1602,11 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             return
         finestres.desa(self, "Finestra")
         self._tanca_sessio_tap()
+        self._tanca_progres_trams()
         ft = getattr(self, "_fil_trams", None)
         try:
             if ft is not None and ft.isRunning():
+                ft.cancel_la()
                 ft.wait(20000)
         except RuntimeError:
             pass

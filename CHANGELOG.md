@@ -5,6 +5,33 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Progrés visible a «Detecta el tempo per trams» (2026-11-27)
+- En iniciar qualsevol detecció per trams (tota la cançó o clip; qualsevol
+  motor/mode) s'obre un popup **window-modal** amb barra indeterminada, temps
+  transcorregut, l'últim missatge del motor i botó «Cancel·la».
+- En acabar es tanca sol i la barra d'estat mostra el resultat («mapa
+  aplicat» o «cancel·lada»). El cancel és cooperatiu: deixa acabar el pas de
+  Vamp actual i després atura el fil; la X equival a cancel·lar.
+
+### Canviat — Defaults de «Detecta el tempo per trams» calibrats amb tot el corpus (2026-11-27)
+- Anàlisi de les **10 cançons** de `CORPUS/XXPROVES I ANALISIS/proves autochords`
+  puntuant **tota la cançó**: si el mapa té 1 sol tram, es puntua sencer; si en
+  té 2 o més, el primer és **manual** i no es puntua, però la resta es puntua
+  tota, **incloent-hi els canvis de compàs** (4/4, 7/4, 3/4, 5/4).
+- Per defecte **condicional** en «tota la cançó»:
+  - **1 tram**: `nostre` + `fixa` + cada 4 + fusió 0,500 % + últim fraccionari;
+    unitat per defecte del compàs (6/8 → negra amb punt).
+  - **2+ trams**: `qm` (beats + compassos) + `encaix` + cada 62 + fusió
+    0,500 % + últim fraccionari; compàs/pols/BPM del tram principal.
+- La fusió es pot apujar fins a **1,000 %** (abans 0,100 %).
+- Resultats: 1 tram MAPE 0,00 % i F1 1,00; 2+ trams MAPE 3,54 %, p95 14,83 %,
+  F1 0,608; aplicat condicionalment a les 10 cançons MAPE 3,18 %, F1 0,647
+  (score 6,71 vs 8,37 del millor default únic).
+- Residual: Alabama 4/4 ~20,9 % (canvi 6/8→4/4 i BPM 43–103), Foo Fighters
+  ~9,0 % (final manual a 67,5 BPM) i F1 baix a Gary/Radiohead per les
+  fronteres de compàs. Les millors configuracions per cançó i les taules
+  completes són a l'informe del corpus.
+
 ### Corregit — Selecció del clip de tempo en desfer/refer i en aplicar (2026-11-27)
 - Desfer/refer restaura la selecció activa (i la multi-selecció) si els clips
   continuen existint; el clip de tempo ja no desapareix després d'un Ctrl+Z.

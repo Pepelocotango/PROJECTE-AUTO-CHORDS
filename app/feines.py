@@ -81,6 +81,7 @@ class FilTempoTrams(QThread):
     """
     feta = pyqtSignal(object)
     missatge = pyqtSignal(str)
+    cancelat = pyqtSignal()
 
     def __init__(self, wav, durada, num, den, cada, tol, bpm_min=None,
                  bpm_max=None, preferit=None, beat_unit=None, parent=None,
@@ -109,6 +110,11 @@ class FilTempoTrams(QThread):
         self._tol_ms = float(tolerancia_ms)
         self._min_comp = int(min_compassos)
         self._max_comp = int(max_compassos)
+        self._cancelat = False
+
+    def cancel_la(self):
+        """Demana aturar la detecció (cooperatiu: acaba el pas actual)."""
+        self._cancelat = True
 
     def log(self, t):
         self.missatge.emit(str(t))
@@ -145,9 +151,15 @@ class FilTempoTrams(QThread):
                "abast": self._abast, "rang": self._rang, "idx": self._idx,
                "motor": self._motor, "sensibilitat": self._sens,
                "beat_unit": self._beat_unit}
+        if self._cancelat:
+            self.cancelat.emit()
+            return
         try:
             if self._motor:
                 det = self._detecta_beats()
+                if self._cancelat:
+                    self.cancelat.emit()
+                    return
                 bts = [float(t) for t in (det.get("beats") or ())]
                 dbs = [float(t) for t in (det.get("downbeats") or ())]
                 if self._rang is not None:
@@ -193,6 +205,9 @@ class FilTempoTrams(QThread):
                 res.update({"trams": trams, "bpm_base": base})
         except Exception as e:  # noqa: BLE001
             self.log(f"tempo per trams: ERROR ({e})")
+        if self._cancelat:
+            self.cancelat.emit()
+            return
         self.feta.emit(res)
 
 

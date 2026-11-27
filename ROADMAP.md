@@ -64,11 +64,19 @@ de la GUI**; l'embolcall (avui **PyQt5**) es pot canviar. Restricció:
   **Encaixa a beats (minimax)** (BPM ajustat per minimax als beats, fase al
   primer beat). Motor de beats seleccionable: **Queen Mary (beats +
   compassos)** —amb ancoratge a downbeats—, **Queen Mary (només beats)** i
-  **Nostre**. Per defecte: **QM només beats + Graella fixa + cada 62**, que al
-  tema de prova dona 97,89 BPM (97,88 amb «Encaixa a beats»). Mode clip amb
-  fronteres fixes i `N` enter (l'últim pot ser fraccionari); «mostra els
-  beats» + «aplica el mapa» en **un sol desfer**; si no hi ha beats, no toca
-  res.
+  **Nostre**. Per defecte **condicional** (calibratge 2026-11-27 amb les 10
+  cançons del corpus, puntuant tota la cançó): **1 tram** → `Nostre` +
+  `fixa` + cada 4 + fusió 0,500 % + unitat per defecte del compàs + últim
+  fraccionari; **2+ trams** → `QM` (beats + compassos) + `encaix` + cada 62 +
+  fusió 0,500 % + compàs/pols/BPM del tram principal + últim fraccionari (el
+  1r tram és manual i no compta). Resultats: 1 tram MAPE 0,00 %; 2+ MAPE
+  3,54 %, F1 0,608; condicional 10 cançons MAPE 3,18 %, F1 0,647. Al tema de
+  prova dona 97,88 BPM. Mode clip amb fronteres fixes i `N` enter (l'últim
+  pot ser fraccionari); «mostra els beats» + «aplica el mapa» en **un sol
+  desfer**; si no hi ha beats, no toca res.
+- **Progrés de la detecció per trams**: popup window-modal amb barra
+  indeterminada, temps transcorregut, missatge del motor i cancel·lació
+  cooperativa; la barra d'estat confirma el resultat en acabar.
 - **Marcadors amb text**: columna «Text» editable a la taula, text visible al
   visor i exportat a `marcadors.csv` (`t_s,tipus,text`; els CSV antics de 2
   columnes es continuen llegint). El text es mou amb el marcador i entra a

@@ -40,6 +40,15 @@ class TestTramMapa(unittest.TestCase):
                          "semicorxera")
 
 
+    def test_beat_unit_del_denominador_per_al_detector(self):
+        # El detector QM seguix el pols simple del denominador; en 6/8, la
+        # corxera (no la negra amb punt del compàs compost).
+        self.assertEqual(bpm_unit.unitat_del_denominador(8), "corxera")
+        self.assertEqual(bpm_unit.unitat_del_denominador(4), "negra")
+        self.assertEqual(bpm_unit.unitat_del_denominador(2), "blanca")
+        self.assertEqual(bpm_unit.unitat_del_denominador(16), "semicorxera")
+        self.assertEqual(bpm_unit.unitat_del_denominador(0), "negra")
+
     def test_normal_no_admet_sequencia(self):
         with self.assertRaises(ValueError):
             M.TramMapa(0.0, 4.0, 120.0, "normal", "4/4+3/4")
