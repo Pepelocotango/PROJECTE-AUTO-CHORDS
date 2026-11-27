@@ -435,7 +435,8 @@ Per exemple, `4/4 N=14` → `7/4` deixa `N=8` i conserva el BPM. **`->`** aplica
   de grup és un control a part. Accent de
   compàs (temps 1) ≈ 1500 Hz; resta ≈ 1000 Hz.
 - **Patrons**: `Auto` (per defecte) = pols del tram + accents de compàs i grup; `Compàs` =
-  només el primer temps; `Temps` = Compàs + Temps, sense accents de grup;
+  només el primer temps; `Temps` = tots els temps del denominador (`4/den`),
+  accent només al 1 i independent de la unitat de pols del tram;
   `Grup` = Compàs + inicis de grup; `BPM percebuts` = pols percebuda del tram
   i `BPM interns` = negres, tots dos sense accents. Els inicis de grup ixen de
   l’agrupació efectiva de **cada tram** (`3+3`, `2+2+3`, `3+2`…), no d’una

@@ -129,7 +129,8 @@ class BarresMixin:
         self.cb_metro.setMaximumWidth(130)
         self.cb_metro.setToolTip(
             "Patró del metrònom: Auto (temps + accents de compàs i grup), "
-            "Compàs (només el primer temps), Temps (sense accents de grup), "
+            "Compàs (només el primer temps), Temps (tots els temps del "
+            "denominador, accent només al 1), "
             "Grup (només compàs i inicis de grup), Beats QM (beats detectats "
             "per QM, sense accents; poden no coincidir amb la graella), "
             "BPM percebuts (pols percebuda de cada tram) o BPM interns "
@@ -272,7 +273,8 @@ class BarresMixin:
             self.vol_metro.setToolTip("Volum del clic del metrònom (%)")
             self.cb_metro.setToolTip(
                 "Patró del metrònom: Auto (compàs+grup+temps), Compàs, "
-                "Temps, Grup, Beats QM, BPM percebuts o BPM interns; els "
+                "Temps (denominador, accent només al 1), Grup, Beats QM, "
+                "BPM percebuts o BPM interns; els "
                 "grups ixen del compàs de cada tram i els beats QM poden no "
                 "coincidir amb la graella. Els dos últims cliquen la pols "
                 "percebuda o el BPM intern, sense accents.")

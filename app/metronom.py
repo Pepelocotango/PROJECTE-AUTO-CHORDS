@@ -9,7 +9,8 @@ compàs (`4/den` negres). La GUI usa `click_unit="pols"`: clica la unitat de
 pols explícita de cada tram si encaixa amb el compàs, i cau al **denominador**
 (`4/den`) si no. Així `6/8` amb `negra_punt` → 2 clics amb accents de grup, i
 `4/4` → 4 negres. `click_unit="auto"` continua disponible per clicar sempre el
-denominador.
+denominador. El mode `temps` força sempre el denominador, independentment de
+`click_unit`, i accentua només el primer temps de cada compàs.
 Els accents de grup ixen de `tempo_map.agrupacio_compas()`: `6/8` → `3+3`,
 `7/8` → `7`, `5/8` → `5`, `8/8` → `8`, etc.
 
@@ -182,8 +183,9 @@ def mescla_metronom(mono_bytes, sr, t_inici, bpm, bpb,
       unitat explícita de cada tram si encaixa (`12/8` amb `negra_punt` → 4
       clics) i, si no, el denominador (`12/8` → 12 corxeres).
     - `mode`: `auto` (tots els temps + accents de compàs i grup), `compas`
-      (només el primer temps), `temps` (tots els temps, sense accents de grup),
-      `grup` (només compàs i inicis de grup en compassos compostos), `qm`
+      (només el primer temps), `temps` (tots els temps del denominador, accent
+      només al 1, independent de la unitat de pols del tram), `grup` (només
+      compàs i inicis de grup en compassos compostos), `qm`
       (beats QM de `beats`, sense accents; poden no coincidir amb la graella),
       `percebuts` (unitat de pols percebuda de cada tram, sense accents) o
       `interns` (negra, el BPM intern, sense accents).
@@ -213,6 +215,10 @@ def mescla_metronom(mono_bytes, sr, t_inici, bpm, bpb,
     elif mode == "interns":
         # El BPM intern sempre compta negres, encara que no omplin el compàs.
         click_unit = "negra"
+    elif mode == "temps":
+        # `Temps` sempre compta els temps del denominador (4/den), no la
+        # unitat de pols del tram; accentua només el primer temps del compàs.
+        click_unit = "auto"
     else:
         if click_unit == "pols" and mapa is None:
             click_unit = "auto"

@@ -4376,6 +4376,51 @@ class MetronomTests(unittest.TestCase):
         i = int(0.75 * self.SR)
         self.assertLess(self._freq(arr[i:i + n]), 1100)
 
+    def test_temps_clica_el_denominador_i_accentua_nomes_el_1(self):
+        """`Temps` no hereta la unitat de pols: 6/8 → 6 corxeres, accent al 1."""
+        from app import metronom
+        from app.tempo_map import TempoMap
+        casos = [
+            (3, 8, 0.75, "3"),
+            (6, 8, 1.5, "3+3"),
+            (9, 8, 2.25, "3+3+3"),
+            (12, 8, 3.0, "3+3+3+3"),
+        ]
+        for num, den, dur, agr in casos:
+            with self.subTest(compas=f"{num}/{den}"):
+                mapa = TempoMap([
+                    mapa_tempo.TramMapa(
+                        0.0, dur, 120.0, "normal", f"{num}/{den}", agr,
+                        None, "negra_punt")])
+                out = metronom.mescla_metronom(
+                    self._silenci(dur), self.SR, 0.0, 120.0, num,
+                    volum=1.0, den=den, mapa=mapa, mode="temps",
+                    click_unit="pols")
+                esperats = [round(k * 0.25, 3) for k in range(num)]
+                self.assertEqual(
+                    [round(t, 3) for t in self._onsets(self._a_array(out))],
+                    esperats)
+                arr = self._a_array(out)
+                n = int(self.SR * 0.02)
+                self.assertGreater(self._freq(arr[:n]), 1300)
+                for t in esperats[1:]:
+                    i = int(t * self.SR)
+                    self.assertLess(self._freq(arr[i:i + n]), 1100, t)
+
+    def test_temps_ignora_la_unitat_explicita_del_tram(self):
+        """`Temps` és el denominador, no la unitat de pols explícita."""
+        from app import metronom
+        from app.tempo_map import TempoMap
+        mapa = TempoMap([
+            mapa_tempo.TramMapa(0.0, 2.0, 120.0, "normal", "4/4", "4",
+                                None, "corxera")])
+        out = metronom.mescla_metronom(
+            self._silenci(2.0), self.SR, 0.0, 120.0, 4, volum=1.0,
+            den=4, mapa=mapa, mode="temps", click_unit="pols")
+        self.assertEqual(
+            [round(t, 3) for t in self._onsets(self._a_array(out))],
+            [0.0, 0.5, 1.0, 1.5])
+
     def test_click_unit_negra_amb_punt_en_12_8(self):
         from app import metronom
         out = metronom.mescla_metronom(

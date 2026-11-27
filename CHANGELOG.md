@@ -5,6 +5,14 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Metrònom: «Temps» clica tots els temps del denominador (2026-11-27)
+- El patró **Temps** ara clica sempre el denominador (`4/den`) de cada tram,
+  independentment de la unitat de pols: `6/8` → 6 corxeres, `3/8` → 3,
+  `9/8` → 9 i `12/8` → 12.
+- Accentua **només el primer temps** de cada compàs; no afig accents de grup.
+- `Auto` no canvia: continua clicant la unitat de pols del tram i accentuant
+  compàs i inicis de grup.
+
 ### Afegit — Botons directes per als marcadors d'anàlisi (2026-11-27)
 - A la barra **Treball**, dos botons d'icona (`arrow-left-to-line` /
   `arrow-right-to-line`) posen el marcador únic `inici_analisi` /
