@@ -49,41 +49,42 @@ de la GUI**; l'embolcall (avui **PyQt5**) es pot canviar. Restricció:
 
 ---
 
-## 2. Estat actual i relleu de sessió (2026-11-26)
+## 2. Estat actual i relleu de sessió (2026-11-27)
 
 > **Norma per a agents:** actualitzar esta secció en plegar (reescriure-la, no
 > incrementalment). L'historial de canvis és al [`CHANGELOG.md`](CHANGELOG.md);
 > l'abast de producte, a [`AGENTS.md`](AGENTS.md).
 
-**Relleu 2026-11-26 — revisió de Gemini tancada (9/9):** s'han revisat i
-resolt els nou punts de `00PER FER/revisio gemini.md` amb commits locals:
+**Relleu 2026-11-27 — tempo per trams, marcadors amb text i info_box:**
 
-- mapa de tempo: una sola frontera per operació manual, referència del veí
-  esquerre, QM només als talls, `N` fraccionari només a l'últim clip;
-- diàleg de tempo convertit en inspector: mode **fix/mòbil**, camps BPM/N/
-  compàs amb candaus (màxim 2), unitat, rubato, operacions `+1/−1/×2/÷2` i
-  `Aplica BPM` amb el compàs del camp; sense motors propis al diàleg;
-- rubato = només anotació d'un clip (eliminada l'acció per rang i l'herència
-  de unitat);
-- metrònom normal amb `click_unit="pols"`: unitat explícita per tram i
-  fallback al denominador;
-- candaus i atomicitat: anàlisi automàtica bypassa candaus, edicions de tempo
-  no muten el transport si es rebutgen, duplicar/enganxar es prevalidan i les
-  edicions d'àudio validen abans d'escriure la WAV;
-- cobertura inicial, metadades en enganxar tempo, avisos de normalització i
-  export amb la unitat del tram 0.
+- **Detecta el tempo per trams**: diàleg amb **sliders** (sensibilitat,
+  deriva, mín/màx de compassos, cada N, fusió **0–0,100 %**) i espai
+  d'informació **fix**; totes les opcions es poden modificar. Tres modes:
+  **Adaptativa** (deriva ≤ ε per tram), **Graella fixa** (cada N compassos) i
+  **Encaixa a beats (minimax)** (BPM ajustat per minimax als beats, fase al
+  primer beat). Motor de beats seleccionable: **Queen Mary (beats +
+  compassos)** —amb ancoratge a downbeats—, **Queen Mary (només beats)** i
+  **Nostre**. Per defecte: **QM només beats + Graella fixa + cada 62**, que al
+  tema de prova dona 97,89 BPM (97,88 amb «Encaixa a beats»). Mode clip amb
+  fronteres fixes i `N` enter (l'últim pot ser fraccionari); «mostra els
+  beats» + «aplica el mapa» en **un sol desfer**; si no hi ha beats, no toca
+  res.
+- **Marcadors amb text**: columna «Text» editable a la taula, text visible al
+  visor i exportat a `marcadors.csv` (`t_s,tipus,text`; els CSV antics de 2
+  columnes es continuen llegint). El text es mou amb el marcador i entra a
+  l'undo.
+- **info_box/tooltips**: ajuda de hover centralitzada a la caixa
+  d'informació; tooltips flotants de Qt suprimits. El filtre d'esdeveniments
+  es lleva en tancar el diàleg (evita un crash en destruir diàlegs).
 
-**Recerca 2026-11-26 — mapes de temps:** ampliat
-`docs/recerca/software per comparar.md` amb la comparativa de Song Master,
-Logic Smart Tempo, Melodyne, REAPER/ReaWarp, TempoSync i Music Charts Tools; la
-dissecció del codi obert (ReaWarp, ReaBeat, MADMOM, Beat This!) i les idees
-d'implementació P0–P3 (segmentació adaptativa beats→trams, ancoratge `N`,
-neteja de beats, confiança de compàs, TAP per regressió, etc.). Cap canvi de
-codi ni de comportament.
+**Recerca 2026-11-26 — mapes de temps:** comparativa de Song Master, Logic
+Smart Tempo, Melodyne, REAPER/ReaWarp, TempoSync i Music Charts Tools;
+dissecció de codi obert (ReaWarp, ReaBeat, MADMOM, Beat This!) i idees
+d'implementació P0–P3 a `docs/recerca/software per comparar.md`.
 
-**Estat verificat:** `make check` complet local (2026-11-26) amb **1.773
+**Estat verificat:** `make check` complet local (2026-11-27) amb **1.821
 tests** (1 omès), `pyflakes` net i tots els `docs-check` OK. Versió **0.9.4**,
-punt de recuperació; sense push.
+sense push.
 
 **Pendent:**
 - Publicar `v0.9.4` quan l'operador ho ordene (tags locals sense pujar).
@@ -92,12 +93,14 @@ punt de recuperació; sense push.
 - Calibrar la Guia ràpida amb música real (`transiente_db`, estabilitat).
 - Backlog d'exportació/guia i proves visuals de quadratura d'extrems.
 - Motor d'àudio natiu i rubato avançat: ajornats sense data.
-- Verificació manual del diàleg de tempo i del metrònom amb l'app oberta.
+- Provar «Encaixa a beats» i els modes adaptatiu/fix amb més temes i decidir
+  si el motor per defecte (QM només beats) es manté per a tots els casos.
 
 **Decisions vigents:** `N` enter a tots els clips excepte l'últim; només
 **Ajusta final WAV** força la cua entera. El rubato no hereta ni canvia cap
 camp. Els candaus són globals, màxim dos; l'anàlisi automàtica no en queda
-bloquejada. L'export usa sempre la unitat del tram 0.
+bloquejada. L'export usa sempre la unitat del tram 0. Els marcadors són
+anotacions independents (ara amb text) i no influeixen en tempo/estructura.
 
 ### Pla de compassos compostos (tancat 2026-11-13)
 
