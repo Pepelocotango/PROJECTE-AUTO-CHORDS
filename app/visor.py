@@ -971,6 +971,29 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             return k, i
         return next(iter(sorted(keys)))
 
+    def _restaura_seleccio(self, claus, activa):
+        """Re-selecciona els clips que segueixen existint després d'un restore.
+
+        `timeline.set_data()` buida la selecció perquè els índexs poden
+        canviar. En desfer/refer volem conservar el clip de tempo (i la resta)
+        si encara és vàlid; si l'índex ha desaparegut, no seleccionem res.
+        """
+        tim = getattr(self, "timeline", None)
+        if tim is None:
+            return
+        valides = {(k, int(i)) for (k, i) in (claus or ())
+                   if self._index_valid(k, int(i))}
+        if valides:
+            if len(valides) > 1:
+                tim.select_multi(valides)
+            else:
+                k, i = next(iter(valides))
+                tim.select_clip(k, int(i))
+            return
+        k, i = activa if activa else (None, -1)
+        if k and self._index_valid(k, int(i)):
+            tim.select_clip(k, int(i))
+
 
     def _sincronitza_vista(self, preserva=False, difereix=False):
         """Punt ÚNIC de sincronització **MODEL → VISTA**.
@@ -1585,6 +1608,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             if audio_restaurat:
                 self.timeline.set_audio(self.audio)
         acords, seccions, temps = estat
+        sel = self.seleccio_activa()
+        claus = set(self.clips_seleccionats())
         self.acords = copy.deepcopy(acords)
         self.seccions = copy.deepcopy(seccions)
         self.timeline.set_data(self.acords, self.seccions)
@@ -1611,6 +1636,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             self._desa_i_regenera()
         except Exception as e:  # noqa: BLE001
             self.log(f"undo: no s'ha pogut desar el CSV: {e}")
+        self._restaura_seleccio(claus, sel)
 
     def _descriu_canvi(self, abans, ara):
         """Descripcio curta del canvi entre dos estats (per a desfer/refer)."""

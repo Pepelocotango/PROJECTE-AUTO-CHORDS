@@ -1349,6 +1349,13 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                             "compassos: no s'ha aplicat.")
             return
         self._sincronitza_temps_del_visor()
+        if abast == "clip":
+            # Mantín el clip re-seleccionat perquè el pròxim «Detecta el
+            # tempo per trams» torne a oferir l'abast «clip».
+            try:
+                vr.timeline.select_clip("tempo", int(idx))
+            except (RuntimeError, AttributeError):
+                pass
         if mostra:
             # Coherència amb F7: el Snap QM, el `+` i el snap de marcadors
             # lligen `_beats_actuals`/`projecte.dades`, no `vr.qm_beats`.

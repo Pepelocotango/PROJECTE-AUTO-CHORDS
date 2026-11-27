@@ -5,6 +5,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Selecció del clip de tempo en desfer/refer i en aplicar (2026-11-27)
+- Desfer/refer restaura la selecció activa (i la multi-selecció) si els clips
+  continuen existint; el clip de tempo ja no desapareix després d'un Ctrl+Z.
+- En aplicar un mapa en mode «Només el clip», es re-selecciona el primer
+  sub-tram resultant perquè el diàleg torne a oferir l'abast «clip».
+
 ### Canviat — Diàleg de tempo: controls actius segons el mode (2026-11-27)
 - En **Adaptativa** s'activen deriva i mín/màx de compassos; «Nova mesura
   cada» i «Fusió» queden desactivats (no s'apliquen).

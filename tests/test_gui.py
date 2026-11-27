@@ -6555,9 +6555,13 @@ class TestTempoPerTramsGui(unittest.TestCase):
             "bpm_base": 120.0, "abast": "clip", "rang": (6.0, 14.0),
             "idx": 1, "beats": beats, "downbeats": [],
         }
+        vr.timeline.select_clip("tempo", 1)
+        self.assertEqual(vr.seleccio_activa(), ("tempo", 1))
         abans = len(vr._undo_stack)
         w._tempo_trams_fet(res)
         self.assertEqual(len(vr._undo_stack), abans + 1)
+        # El clip re-seleccionat sobreviu a l'aplicació (primer sub-tram).
+        self.assertEqual(vr.seleccio_activa(), ("tempo", 1))
         self.assertEqual(len(vr.tempo_trams), 4)
         # Fronteres exteriors del clip intactes (veïns no es mouen).
         self.assertAlmostEqual(float(vr.tempo_trams[0][0]), 0.0, places=6)
@@ -6575,6 +6579,8 @@ class TestTempoPerTramsGui(unittest.TestCase):
         vr.undo()
         self.assertEqual(len(vr.tempo_trams), 3)
         self.assertEqual(len(vr.qm_beats), 0)
+        # I també sobreviu al desfer (l'índex 1 encara existeix).
+        self.assertEqual(vr.seleccio_activa(), ("tempo", 1))
 
     def test_clip_ultim_permet_n_fraccionari(self):
         w = self.w
