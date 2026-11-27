@@ -90,8 +90,8 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.lb_eps = QLabel("25 ms")
         self.sp_eps.valueChanged.connect(
             lambda v: self.lb_eps.setText(f"{v} ms"))
-        form.addRow("Deriva màxima per tram:",
-                    self._fila(self.sp_eps, self.lb_eps))
+        self.fila_eps = self._fila(self.sp_eps, self.lb_eps)
+        form.addRow("Deriva màxima per tram:", self.fila_eps)
 
         self.sp_min = QSlider(Qt.Horizontal)
         self.sp_min.setRange(1, 32)
@@ -103,8 +103,8 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_min.valueChanged.connect(self._min_canviat)
         self.sp_min.valueChanged.connect(
             lambda v: self.lb_min.setText(f"{v} compassos"))
-        form.addRow("Mínim de compassos per tram:",
-                    self._fila(self.sp_min, self.lb_min))
+        self.fila_min = self._fila(self.sp_min, self.lb_min)
+        form.addRow("Mínim de compassos per tram:", self.fila_min)
 
         self.sp_max = QSlider(Qt.Horizontal)
         self.sp_max.setRange(1, 64)
@@ -116,21 +116,21 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_max.valueChanged.connect(self._max_canviat)
         self.sp_max.valueChanged.connect(
             lambda v: self.lb_max.setText(f"{v} compassos"))
-        form.addRow("Màxim de compassos per tram:",
-                    self._fila(self.sp_max, self.lb_max))
+        self.fila_max = self._fila(self.sp_max, self.lb_max)
+        form.addRow("Màxim de compassos per tram:", self.fila_max)
 
         self.sp_cada = QSlider(Qt.Horizontal)
         self.sp_cada.setRange(1, 64)
         self.sp_cada.setValue(max(1, int(cada)))
         self.sp_cada.setToolTip(
-            "Cada quants compassos es mesura un BPM nou (només en graella "
-            "fixa). Un valor alt fa menys trams (més constant); un de baix "
-            "dona més precisió però més trams.")
+            "Cada quants compassos es mesura un BPM nou (graella fixa i "
+            "encaixa). Un valor alt fa menys trams (més constant); un de "
+            "baix dona més precisió però més trams.")
         self.lb_cada = QLabel(f"{max(1, int(cada))} compassos")
         self.sp_cada.valueChanged.connect(
             lambda v: self.lb_cada.setText(f"{v} compassos"))
-        form.addRow("Nova mesura cada:",
-                    self._fila(self.sp_cada, self.lb_cada))
+        self.fila_cada = self._fila(self.sp_cada, self.lb_cada)
+        form.addRow("Nova mesura cada:", self.fila_cada)
 
         # Fusió: 0–100 (xifra en mil·lèsimes de %, màxim 0,100 %).
         self.sp_tol = QSlider(Qt.Horizontal)
@@ -139,13 +139,13 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_tol.setValue(_tol_v)
         self.sp_tol.setToolTip(
             "Els trams veïns amb menys diferència de BPM es fusionen en un de "
-            "sol (només en graella fixa). Per defecte 0,010 %; es pot apujar "
+            "sol (graella fixa i encaixa). Per defecte 0,010 %; es pot apujar "
             "fins a 0,100 %.")
         self.lb_tol = QLabel(f"{_tol_v / 1000.0:.3f} %")
         self.sp_tol.valueChanged.connect(
             lambda v: self.lb_tol.setText(f"{v / 1000.0:.3f} %"))
-        form.addRow("Fusiona si el BPM difereix menys de:",
-                    self._fila(self.sp_tol, self.lb_tol))
+        self.fila_tol = self._fila(self.sp_tol, self.lb_tol)
+        form.addRow("Fusiona si el BPM difereix menys de:", self.fila_tol)
 
         self.cb_unitat = QComboBox()
         self.cb_unitat.setToolTip(
@@ -164,6 +164,15 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             self.cb_unitat.setCurrentIndex(_idx)
         form.addRow("Pols que segueix el detector:", self.cb_unitat)
         lay.addLayout(form)
+
+        self.lb_mode_ajuda = QLabel()
+        self.lb_mode_ajuda.setObjectName("secundari")
+        self.lb_mode_ajuda.setWordWrap(True)
+        self.lb_mode_ajuda.setFixedHeight(36)
+        self.lb_mode_ajuda.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        lay.addWidget(self.lb_mode_ajuda)
+        self.cb_mode.currentIndexChanged.connect(self._actualitza)
+        self._actualitza()
 
         botons = QDialogButtonBox(QDialogButtonBox.Ok
                                   | QDialogButtonBox.Cancel)
@@ -203,6 +212,27 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         h.addWidget(slider, 1)
         h.addWidget(etiqueta)
         return cont
+
+    def _actualitza(self):
+        """Activa només els paràmetres que usa el mode triat."""
+        adapt = self.mode() == "adaptatiu"
+        self.fila_eps.setEnabled(adapt)
+        self.fila_min.setEnabled(adapt)
+        self.fila_max.setEnabled(adapt)
+        self.fila_cada.setEnabled(not adapt)
+        self.fila_tol.setEnabled(not adapt)
+        if adapt:
+            self.lb_mode_ajuda.setText(
+                "S'usen: deriva màxima i mínim/màxim de compassos. "
+                "«Nova mesura cada» i «Fusió» no s'apliquen en adaptatiu.")
+        elif self.mode() == "encaix":
+            self.lb_mode_ajuda.setText(
+                "S'usen: «Nova mesura cada» i «Fusió»; el BPM de cada tram "
+                "s'ajusta per minimax als beats. Deriva/mín/màx no s'apliquen.")
+        else:
+            self.lb_mode_ajuda.setText(
+                "S'usen: «Nova mesura cada» i «Fusió». Deriva/mín/màx no "
+                "s'apliquen.")
 
     def _min_canviat(self, v):
         if v > self.sp_max.value():
