@@ -237,6 +237,30 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self.b_audio_fi.setEnabled(False)
         self.b_audio_fi.clicked.connect(
             lambda: self._quadra_extrems_ui("final"))
+        # Dos accessos directes als marcadors d'anàlisi, al cursor. Són
+        # botons d'ICONA (com Desfer/Refer) per no carregar més la barra.
+        self.b_analisi_ini = QPushButton()
+        self.b_analisi_ini.setObjectName("secundari")
+        self.b_analisi_ini.setIcon(icones.ico("arrow-left-to-line", 16))
+        self.b_analisi_ini.setIconSize(icones.pm_mida(16))
+        self.b_analisi_ini.setAccessibleName("Marca l'inici de l'anàlisi")
+        self.b_analisi_ini.setToolTip(
+            "Marca l'inici de l'anàlisi al cursor (marcador únic; snap "
+            "actual). Equival a «Analitza → Marca l'inici de l'anàlisi».")
+        self.b_analisi_ini.clicked.connect(
+            lambda: self._marca_analisi_cursor("inici_analisi"))
+        self.b_analisi_ini.setEnabled(False)   # fins que hi haja WAV
+        self.b_analisi_fi = QPushButton()
+        self.b_analisi_fi.setObjectName("secundari")
+        self.b_analisi_fi.setIcon(icones.ico("arrow-right-to-line", 16))
+        self.b_analisi_fi.setIconSize(icones.pm_mida(16))
+        self.b_analisi_fi.setAccessibleName("Marca el final de l'anàlisi")
+        self.b_analisi_fi.setToolTip(
+            "Marca el final de l'anàlisi al cursor (marcador únic; snap "
+            "actual). Equival a «Analitza → Marca el final de l'anàlisi».")
+        self.b_analisi_fi.clicked.connect(
+            lambda: self._marca_analisi_cursor("final_analisi"))
+        self.b_analisi_fi.setEnabled(False)    # fins que hi haja WAV
         # 2. temps i paràmetres — BARRA compacta d'una sola línia (estil DAW)
         #    (abans era un QGroupBox «2 · Temps i paràmetres»)
         self.b_mode_bpm = QPushButton("BPM · compàs")
@@ -411,6 +435,8 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         barra.addWidget(self.b_guia)
         barra.addWidget(self.b_audio_ini)
         barra.addWidget(self.b_audio_fi)
+        barra.addWidget(self.b_analisi_ini)
+        barra.addWidget(self.b_analisi_fi)
         barra.addSeparator()
         barra.addWidget(self.b_mode_bpm)
         barra.addWidget(self.b_mode_lliure)

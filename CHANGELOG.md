@@ -5,6 +5,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Botons directes per als marcadors d'anàlisi (2026-11-27)
+- A la barra **Treball**, dos botons d'icona (`arrow-left-to-line` /
+  `arrow-right-to-line`) posen el marcador únic `inici_analisi` /
+  `final_analisi` al cursor, amb el snap actual. Són equivalents a les
+  accions del menú **Analitza** i queden desactivats sense WAV.
+
 ### Afegit — Progrés visible a «Detecta el tempo per trams» (2026-11-27)
 - En iniciar qualsevol detecció per trams (tota la cançó o clip; qualsevol
   motor/mode) s'obre un popup **window-modal** amb barra indeterminada, temps

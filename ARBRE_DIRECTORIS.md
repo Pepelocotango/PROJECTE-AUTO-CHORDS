@@ -50,9 +50,9 @@ PROJECTE AUTO CHORDS/
 │       ├── build-windows.yml  🟢  # Windows x64: ZIP portable
 │       ├── qualitat.yml       🟢  # Fuzzer i proves sintètiques (no bloquejant)
 │       └── release.yml        🟢  # Release idempotent amb els últims artefactes verds
-├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (12 fitxers)
-│   ├── PROPOSTA_MAPA_TEMPS_ROBUST.md 🟢
-│   └── banc_onsets/                  🟢  # (11 fitxers)
+├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (2 fitxers)
+│   ├── Mapa de temps conceptes i regla de decisió.md 🟢
+│   └── PROPOSTA_MAPA_TEMPS_ROBUST.md      🟢
 ├── app/                           🟢  # Codi de l'aplicació (PyQt5) (81 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.
 │   ├── acord_audio.py            🟢  # Àudio per ESCOLTAR un tipus d'acord — piano elèctric sintetitzat (numpy pur).
@@ -269,34 +269,35 @@ PROJECTE AUTO CHORDS/
 │   ├── qm-vamp-plugins.cat 🟢
 │   ├── qm-vamp-plugins.n3  🟢
 │   └── qm-vamp-plugins.so  🟢
-├── tests/                         🟢  # Suite unittest offscreen (27 fitxers)
-│   ├── _qt_neteja.py              🟢  # Neteja ORDENADA dels objectes Qt entre tests.
-│   ├── _temporals.py              🟢  # Higiene dels tests: cap temporal no s'ha de quedar pel disc.
-│   ├── test_ancoratges.py         🟢  # Suite de test — Marcadors humans i velocitat de reproducció.
-│   ├── test_arbre_al_dia.py       🟢  # Test: l'arbre de `ARBRE_DIRECTORIS.md` ha d'estar al dia.
-│   ├── test_audio_edit.py         🟢  # Regressions de les edicions bàsiques d'àudio.
-│   ├── test_avalua_tempo.py       🟢  # Proves sintètiques per a l'avaluador de tempo.
-│   ├── test_beats.py              🟢  # Tests del motor de beats i de la sensibilitat.
-│   ├── test_camp_text.py          🟢  # Tests — Camps de text que mostren l'inici del contingut.
-│   ├── test_despatx_edicio.py     🟢  # Despatx ÚNIC d'edició (regla d'or #11) — contracte de superfícies.
-│   ├── test_dialeg_tall_qm.py     🟢  # Diàleg conjunt de talls QM.
-│   ├── test_docs_al_dia.py        🟢  # Test: la documentació generada ha d'estar al dia.
-│   ├── test_drag_drop.py          🟢  # Drag & drop d'àudio des del gestor de fitxers (Linux, Windows i macOS).
-│   ├── test_dreceres.py           🟢  # Configuració persistent de dreceres de teclat.
-│   ├── test_edicio.py             🟢  # Suite de test — Edicio
-│   ├── test_exporta_audio.py      🟢  # Tests de l'exportació de la còpia de treball (Fase 6).
-│   ├── test_finestres.py          🟢  # Geometria persistent de finestres (estat local, no del projecte).
-│   ├── test_gui.py                🟢  # Suite de test — Gui
-│   ├── test_mapa_tempo.py         🟢  # Tests de la capa de dades `mapa_tempo.csv` (subplà de rubato, fase 2).
-│   ├── test_moduls_al_dia.py      🟢  # Test: la taula de mòduls de `DEVELOPING.md` ha d'estar al dia.
-│   ├── test_pipeline.py           🟢  # Suite de test — Pipeline
-│   ├── test_pipeline_contracte.py 🟢  # Contracte de superfície de `app.pipeline` (refactor F0).
-│   ├── test_tall_qm.py            🟢  # Motor pur de talls amb Snap QM.
-│   ├── test_tempo_map.py          🟢  # Suite de test — Tempo Map
-│   ├── test_tempo_midi.py         🟢  # Exportació del mapa de tempo/compàs a MIDI (pista de conductor).
-│   ├── test_tempo_recalc.py       🟢  # Tests del motor pur de recalcul del mapa de temps (F0).
-│   ├── test_tempo_trams.py        🟢  # Motor de tempo per trams (app/tempo.py): candidats, beats i mapa.
-│   └── test_timeline_contracte.py 🟢  # Contracte de superfície de `app.timeline` (refactor F0).
+├── tests/                         🟢  # Suite unittest offscreen (28 fitxers)
+│   ├── _qt_neteja.py               🟢  # Neteja ORDENADA dels objectes Qt entre tests.
+│   ├── _temporals.py               🟢  # Higiene dels tests: cap temporal no s'ha de quedar pel disc.
+│   ├── test_ancoratges.py          🟢  # Suite de test — Marcadors humans i velocitat de reproducció.
+│   ├── test_arbre_al_dia.py        🟢  # Test: l'arbre de `ARBRE_DIRECTORIS.md` ha d'estar al dia.
+│   ├── test_audio_edit.py          🟢  # Regressions de les edicions bàsiques d'àudio.
+│   ├── test_avalua_tempo.py        🟢  # Proves sintètiques per a l'avaluador de tempo.
+│   ├── test_beats.py               🟢  # Tests del motor de beats i de la sensibilitat.
+│   ├── test_camp_text.py           🟢  # Tests — Camps de text que mostren l'inici del contingut.
+│   ├── test_despatx_edicio.py      🟢  # Despatx ÚNIC d'edició (regla d'or #11) — contracte de superfícies.
+│   ├── test_dialeg_tall_qm.py      🟢  # Diàleg conjunt de talls QM.
+│   ├── test_docs_al_dia.py         🟢  # Test: la documentació generada ha d'estar al dia.
+│   ├── test_drag_drop.py           🟢  # Drag & drop d'àudio des del gestor de fitxers (Linux, Windows i macOS).
+│   ├── test_dreceres.py            🟢  # Configuració persistent de dreceres de teclat.
+│   ├── test_edicio.py              🟢  # Suite de test — Edicio
+│   ├── test_exporta_audio.py       🟢  # Tests de l'exportació de la còpia de treball (Fase 6).
+│   ├── test_finestres.py           🟢  # Geometria persistent de finestres (estat local, no del projecte).
+│   ├── test_gui.py                 🟢  # Suite de test — Gui
+│   ├── test_mapa_tempo.py          🟢  # Tests de la capa de dades `mapa_tempo.csv` (subplà de rubato, fase 2).
+│   ├── test_moduls_al_dia.py       🟢  # Test: la taula de mòduls de `DEVELOPING.md` ha d'estar al dia.
+│   ├── test_pipeline.py            🟢  # Suite de test — Pipeline
+│   ├── test_pipeline_contracte.py  🟢  # Contracte de superfície de `app.pipeline` (refactor F0).
+│   ├── test_tall_qm.py             🟢  # Motor pur de talls amb Snap QM.
+│   ├── test_tempo_classificacio.py 🟢  # Tests de `tempo.classifica_i_segmenta`: funció pura de tempo.
+│   ├── test_tempo_map.py           🟢  # Suite de test — Tempo Map
+│   ├── test_tempo_midi.py          🟢  # Exportació del mapa de tempo/compàs a MIDI (pista de conductor).
+│   ├── test_tempo_recalc.py        🟢  # Tests del motor pur de recalcul del mapa de temps (F0).
+│   ├── test_tempo_trams.py         🟢  # Motor de tempo per trams (app/tempo.py): candidats, beats i mapa.
+│   └── test_timeline_contracte.py  🟢  # Contracte de superfície de `app.timeline` (refactor F0).
 ├── .gitignore                     🟢  # Què no es versiona
 ├── AGENTS.md                      🟢  # Guia del projecte i contracte d'abast
 ├── ARBRE_DIRECTORIS.md            🟢  # Mapa de carpetes i fitxers (generat, no editar a mà)

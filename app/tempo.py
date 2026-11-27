@@ -1272,6 +1272,387 @@ def refit_trams_minimax(trams, beats):
     return out
 
 
+def _ajusta_periode_beats(temps):
+    """Ajusta un període constant de beat; retorna `(P, t0, residus)` o None.
+
+    És una funció pura: no llig àudio, no escriu res i no depén de la GUI.
+    El període s'ajusta amb mínims quadrats sobre els temps i es refina amb
+    una passada robusta perquè un beat aïllat no arrossegue el resultat. Els
+    residus es calculen per a **tots** els temps, incloent-hi els extrems: el
+    residu final no és zero per construcció.
+    """
+    try:
+        ts = np.asarray(
+            sorted({round(float(t), 9) for t in (temps or ())}), dtype=float)
+    except (TypeError, ValueError):
+        return None
+    if ts.size < 3:
+        return None
+    diffs = np.diff(ts)
+    diffs = diffs[diffs > 1e-9]
+    if diffs.size == 0:
+        return None
+    med = float(np.median(diffs))
+    if med <= 0:
+        return None
+    bons = diffs[(diffs > 0.6 * med) & (diffs < 1.6 * med)]
+    p = float(np.mean(bons)) if bons.size else med
+    if p <= 0:
+        return None
+    t0 = float(ts[0])
+    for _ in range(6):
+        k = np.rint((ts - t0) / p)
+        den = float(np.sum(k * k))
+        if den <= 0:
+            return None
+        p_nou = float(np.sum(k * (ts - t0)) / den)
+        if p_nou <= 0:
+            return None
+        if abs(p_nou - p) <= 1e-9:
+            p = p_nou
+            break
+        p = p_nou
+    k = np.rint((ts - t0) / p)
+    r = ts - (t0 + k * p)
+    mad = float(np.median(np.abs(r - np.median(r)))) * 1.4826
+    limit = max(3.0 * mad, 0.005)
+    bo = np.abs(r) <= limit
+    if int(bo.sum()) >= 3:
+        kk = k[bo]
+        den = float(np.sum(kk * kk))
+        if den > 0:
+            p = float(np.sum(kk * (ts[bo] - t0)) / den)
+            k = np.rint((ts - t0) / p)
+            r = ts - (t0 + k * p)
+    if p <= 0:
+        return None
+    return p, t0, r
+
+
+def _bpm_deriva(ts, qper):
+    """Diferència de BPM entre la primera i la segona meitat dels temps."""
+    ts = list(ts or ())
+    if len(ts) < 6:
+        return None
+    meitat = len(ts) // 2
+    f1 = _ajusta_periode_beats(ts[:meitat])
+    f2 = _ajusta_periode_beats(ts[meitat:])
+    if f1 is None or f2 is None:
+        return None
+    return abs(60.0 * qper / f1[0] - 60.0 * qper / f2[0])
+
+
+def _talls_de_compas(beats, downbeats, t0, t1, bpb):
+    """Línies de compàs candidates dins del rang d'anàlisi."""
+    db = _neteja_downbeats(downbeats, t1)
+    if db:
+        cuts = [x for x in db if t0 - 1e-6 <= x <= t1 + 1e-6]
+    else:
+        if not bpb or bpb < 1:
+            return None
+        bs = [float(t) for t in beats if t0 - 1e-6 <= t <= t1 + 1e-6]
+        if not bs:
+            return []
+        cuts = bs[::int(bpb)]
+    if not cuts:
+        return []
+    if cuts[0] > t0 + 1e-6:
+        cuts.insert(0, float(t0))
+    if cuts[-1] < t1 - 1e-6:
+        cuts.append(float(t1))
+    out = []
+    for x in cuts:
+        if not out or abs(x - out[-1]) > 1e-6:
+            out.append(float(x))
+    return out
+
+
+def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
+                          beat_unit=None, t0=None, t1=None,
+                          tolerancia_ms=40.0, tolerancia_bpm=1.0,
+                          min_compassos=2, max_compassos=None,
+                          min_cobertura=0.95, min_beats_deriva=16,
+                          tolerancia_fusio_bpm=0.3):
+    """Classifica el tempo i proposa els segments de BPM constant **v2**.
+
+    Entrada **pura**: temps de beat (i, opcionalment, les línies de compàs)
+    en segons. No detecta cap beat ni toca el model ni la GUI.
+
+    La v2 està pensada per a beats reals (QM o motor intern), no per a una
+    graella ideal:
+
+    - La porta de fase usa el **p95** dels residus i la **cobertura**, no el
+      màxim absolut: un sol beat dolent no tomba una cançó constant.
+    - `e_max` queda com a diagnòstic; `e_final` encara és una guarda suau.
+    - `e_bpm` només s'avalua en segments amb prou beats
+      (`min_beats_deriva`); en trams curts el soroll de les meitats no decidix.
+    - Els trams adjacents amb BPM quasi igual es fusionen
+      (`tolerancia_fusio_bpm`), per no convertir jitter en un fals VARIABLE.
+    - Les fronteres inicial/final poden ser parcials; `min_compassos` només
+      s'exigix als trams interiors. Els canvis de compàs no incrementen
+      `k_tempo`.
+    - K=1 no té topall de compassos.
+
+    `downbeats` són les línies de compàs candidates. Si no es passen,
+    s'assumeix compàs constant i es compten cada `bpb` beats des de `t0`.
+
+    Retorna `estat`, `k_tempo`, `trams`, `diagnostic` i `motiu`. Els BPM són
+    negres/minut (BPM intern de l'app).
+    """
+    try:
+        bts = sorted({round(float(t), 9) for t in (beats or ())})
+    except (TypeError, ValueError):
+        bts = []
+    if len(bts) < 3:
+        motiu = "pocs beats per decidir"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    try:
+        num = int(num)
+        den = int(den)
+    except (TypeError, ValueError):
+        num, den = 4, 4
+    if num <= 0 or den <= 0:
+        motiu = "compàs no vàlid"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    unit = bpm_unit.normalitza(
+        beat_unit or bpm_unit.unitat_per_defecte(num, den))
+    qper = bpm_unit.factor(unit)
+    if qper <= 0:
+        motiu = "unitat de pols no vàlida"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    bq = float(num) * 4.0 / float(den)
+    bpb_f = bq / qper
+    bpb = int(round(bpb_f))
+    if bpb < 1 or abs(bpb_f - bpb) > 1e-6:
+        bpb = None
+    try:
+        t0 = float(t0) if t0 is not None else float(bts[0])
+        t1 = float(t1) if t1 is not None else float(bts[-1])
+    except (TypeError, ValueError):
+        motiu = "rang no vàlid"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    if t1 <= t0:
+        motiu = "rang buit"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    bts = [t for t in bts if t0 - 1e-6 <= t <= t1 + 1e-6]
+    if len(bts) < 3:
+        motiu = "pocs beats dins del rang"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    tol = max(0.0, float(tolerancia_ms)) / 1000.0
+    tol_bpm = None
+    if tolerancia_bpm is not None:
+        try:
+            tol_bpm = max(0.0, float(tolerancia_bpm))
+        except (TypeError, ValueError):
+            tol_bpm = None
+    min_beats_der = max(2, int(min_beats_deriva or 16))
+    try:
+        tol_fusio = max(0.0, float(tolerancia_fusio_bpm or 0.0))
+    except (TypeError, ValueError):
+        tol_fusio = 0.0
+    min_c = max(1, int(min_compassos or 1))
+    max_c = None
+    if max_compassos is not None:
+        try:
+            max_c = max(min_c, int(max_compassos))
+        except (TypeError, ValueError):
+            max_c = None
+    min_cob = max(0.0, min(1.0, float(min_cobertura)))
+
+    def _stats(temps):
+        ts = sorted({round(float(t), 9) for t in (temps or ())})
+        if len(ts) < 3:
+            return None
+        f = _ajusta_periode_beats(ts)
+        if f is None:
+            return None
+        pp, _fase, rr = f
+        ab = np.abs(rr)
+        em = float(np.max(ab))
+        ep95 = float(np.percentile(ab, 95))
+        ef = float(abs(rr[-1]))
+        cob = float(np.mean(ab <= tol)) if tol > 0 else 1.0
+        ep = _bpm_deriva(ts, qper) if len(ts) >= min_beats_der else None
+        return {
+            "bpm": 60.0 * qper / pp,
+            "e_max_s": em,
+            "e_p95_s": ep95,
+            "e_final_s": ef,
+            "e_bpm": ep,
+            "cobertura": cob,
+            "n_beats": len(ts),
+            "n_inliers": int(np.sum(ab <= tol)) if tol > 0 else len(ts),
+            "residus": rr,
+        }
+
+    st = _stats(bts)
+    if st is None:
+        motiu = "no s'ha pogut ajustar cap període"
+        return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                "diagnostic": {"motiu": motiu}, "motiu": motiu}
+    constant = (
+        st["e_p95_s"] <= tol
+        and st["e_final_s"] <= tol
+        and st["cobertura"] >= min_cob
+        and (tol_bpm is None
+             or st["e_bpm"] is None
+             or st["e_bpm"] <= tol_bpm)
+    )
+    cuts = _talls_de_compas(bts, downbeats, t0, t1, bpb)
+    n_compassos = (len(cuts) - 1) if cuts and len(cuts) >= 2 else None
+    diag = {
+        "e_max_s": st["e_max_s"],
+        "e_p95_s": st["e_p95_s"],
+        "e_final_s": st["e_final_s"],
+        "e_bpm": st["e_bpm"],
+        "cobertura": st["cobertura"],
+        "n_beats": st["n_beats"],
+        "n_inliers": st["n_inliers"],
+        "n_outliers": st["n_beats"] - st["n_inliers"],
+        "n_compassos": n_compassos,
+        "t0": t0,
+        "t1": t1,
+        "tolerancia_ms": float(tolerancia_ms),
+        "tolerancia_bpm": tol_bpm,
+        "min_beats_deriva": min_beats_der,
+        "tolerancia_fusio_bpm": tol_fusio,
+        "fusionats": 0,
+        "motiu": "",
+    }
+    if constant:
+        return {"estat": "ESTABLE", "k_tempo": 1,
+                "trams": [(t0, t1, float(st["bpm"]))],
+                "diagnostic": diag, "motiu": ""}
+    if not cuts or len(cuts) < 2:
+        motiu = "sense prou línies de compàs per segmentar"
+        diag["motiu"] = motiu
+        return {"estat": "RUBATO", "k_tempo": 0, "trams": [],
+                "diagnostic": diag, "motiu": motiu}
+
+    def _cost(i, j):
+        a, b = cuts[i], cuts[j]
+        if b - a <= 1e-6:
+            return None
+        ts = [t for t in bts if a - 1e-6 <= t <= b + 1e-6]
+        c = _stats(ts)
+        if c is None:
+            return None
+        if (c["e_p95_s"] > tol or c["e_final_s"] > tol
+                or c["cobertura"] < min_cob):
+            return None
+        if (c["e_bpm"] is not None and tol_bpm is not None
+                and c["e_bpm"] > tol_bpm):
+            return None
+        return c
+
+    m = len(cuts)
+    inf = 1e9
+    dp = [inf] * m
+    prev = [-1] * m
+    costs = {}
+    dp[0] = 0
+    for j in range(1, m):
+        lo = max(0, j - (max_c or m))
+        for i in range(lo, j):
+            if i == 0 and j == m - 1:
+                continue
+            if not (i == 0 or j == m - 1 or (j - i) >= min_c):
+                continue
+            if dp[i] >= inf:
+                continue
+            if (i, j) not in costs:
+                costs[(i, j)] = _cost(i, j)
+            c = costs[(i, j)]
+            if c is None:
+                continue
+            if dp[i] + 1 < dp[j]:
+                dp[j] = dp[i] + 1
+                prev[j] = i
+    if dp[m - 1] >= inf:
+        motiu = "no hi ha cap segmentació amb el mínim de compassos"
+        diag["motiu"] = motiu
+        return {"estat": "RUBATO", "k_tempo": 0, "trams": [],
+                "diagnostic": diag, "motiu": motiu}
+    segs = []
+    j = m - 1
+    while j > 0:
+        i = prev[j]
+        if i < 0:
+            break
+        segs.append((i, j))
+        j = i
+    segs.reverse()
+    if not segs:
+        motiu = "segmentació invàlida"
+        diag["motiu"] = motiu
+        return {"estat": "RUBATO", "k_tempo": 0, "trams": [],
+                "diagnostic": diag, "motiu": motiu}
+    raw = []
+    for i, j in segs:
+        c = costs.get((i, j))
+        if c is None:
+            c = _cost(i, j)
+        if c is None:
+            motiu = "segmentació invàlida"
+            diag["motiu"] = motiu
+            return {"estat": "RUBATO", "k_tempo": 0, "trams": [],
+                    "diagnostic": diag, "motiu": motiu}
+        raw.append((float(cuts[i]), float(cuts[j]), c))
+    fusionats = 0
+    if tol_fusio > 0:
+        merged = []
+        for a, b, c in raw:
+            if merged and abs(c["bpm"] - merged[-1][2]["bpm"]) <= tol_fusio:
+                a0, _b0, _c0 = merged[-1]
+                ts = [t for t in bts if a0 - 1e-6 <= t <= b + 1e-6]
+                cm = _stats(ts)
+                if cm is not None:
+                    merged[-1] = (a0, b, cm)
+                    fusionats += 1
+                    continue
+            merged.append((a, b, c))
+        raw = merged
+    trams = [(a, b, float(c["bpm"])) for a, b, c in raw]
+    k = len(trams)
+    emaxs = [c["e_max_s"] for _a, _b, c in raw]
+    ep95s = [c["e_p95_s"] for _a, _b, c in raw]
+    efins = [c["e_final_s"] for _a, _b, c in raw]
+    ebpms = [c["e_bpm"] for _a, _b, c in raw if c["e_bpm"] is not None]
+    cobs = [c["cobertura"] for _a, _b, c in raw]
+    n_inl = sum(c["n_inliers"] for _a, _b, c in raw)
+    n_beats = sum(c["n_beats"] for _a, _b, c in raw)
+    diag.update({
+        "e_max_s": max(emaxs) if emaxs else None,
+        "e_p95_s": max(ep95s) if ep95s else None,
+        "e_final_s": efins[-1] if efins else None,
+        "e_bpm": max(ebpms) if ebpms else None,
+        "cobertura": min(cobs) if cobs else None,
+        "n_beats": n_beats,
+        "n_inliers": n_inl,
+        "n_outliers": n_beats - n_inl,
+        "n_compassos": n_compassos,
+        "fusionats": fusionats,
+    })
+    if k == 1:
+        return {"estat": "ESTABLE", "k_tempo": 1,
+                "trams": trams, "diagnostic": diag, "motiu": ""}
+    max_k = max(2, (n_compassos or 0) // 3)
+    if k > max_k:
+        motiu = "massa trams: un cada menys de tres compassos"
+        diag["motiu"] = motiu
+        return {"estat": "RUBATO", "k_tempo": k, "trams": trams,
+                "diagnostic": diag, "motiu": motiu}
+    return {"estat": "VARIABLE", "k_tempo": k, "trams": trams,
+            "diagnostic": diag, "motiu": ""}
+
+
+
 def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
                             tolerancia_ms=25.0, min_compassos=2,
                             max_compassos=24, offset=None, beat_unit=None,

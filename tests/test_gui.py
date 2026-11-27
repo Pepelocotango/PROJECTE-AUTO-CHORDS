@@ -2542,6 +2542,32 @@ class EsquemaUiDocTests(unittest.TestCase):
             self.w._obre_guia_rapida()
         self.assertEqual(mod.DialegGuiaRapida.call_count, 1)
 
+    def test_botons_marcadors_analisi_a_la_barra(self):
+        """Dos botons directes per als marcadors d'inici/final d'anàlisi."""
+        ini = getattr(self.w, "b_analisi_ini", None)
+        fi = getattr(self.w, "b_analisi_fi", None)
+        self.assertIsNotNone(ini)
+        self.assertIsNotNone(fi)
+        botons = self.w.barra_principal.findChildren(QPushButton)
+        self.assertIn(ini, botons)
+        self.assertIn(fi, botons)
+        self.assertIn("inici de l'anàlisi", ini.toolTip().lower())
+        self.assertIn("final de l'anàlisi", fi.toolTip().lower())
+        self.assertFalse(ini.icon().isNull())
+        self.assertFalse(fi.icon().isNull())
+        self.assertFalse(ini.isEnabled())
+        self.assertFalse(fi.isEnabled())
+        self.assertIn("self.b_analisi_ini", self.doc)
+        self.assertIn("self.b_analisi_fi", self.doc)
+        vist = []
+        with patch.object(self.w, "_marca_analisi_cursor",
+                          side_effect=lambda tip: vist.append(tip)):
+            ini.setEnabled(True)
+            fi.setEnabled(True)
+            ini.click()
+            fi.click()
+        self.assertEqual(vist, ["inici_analisi", "final_analisi"])
+
     def test_accions_de_menu_documentades(self):
         """Cada acció real de menú ha d'aparèixer a la doc."""
         faltes = []

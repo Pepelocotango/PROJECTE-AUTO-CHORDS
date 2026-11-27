@@ -164,6 +164,8 @@ class AnalisiMixin:
         self.b_guia.setEnabled(False)        # res de guiat mentre s'analitza
         self.b_audio_ini.setEnabled(False)
         self.b_audio_fi.setEnabled(False)
+        self.b_analisi_ini.setEnabled(False)
+        self.b_analisi_fi.setEnabled(False)
         self.a_exporta.setEnabled(False)
         self.a_exporta_part.setEnabled(False)
         _ana = self.opcions.get("analisi") or {}
@@ -242,6 +244,8 @@ class AnalisiMixin:
         self.b_guia.setEnabled(False)
         self.b_audio_ini.setEnabled(False)
         self.b_audio_fi.setEnabled(False)
+        self.b_analisi_ini.setEnabled(False)
+        self.b_analisi_fi.setEnabled(False)
         self.a_exporta.setEnabled(False)
         self.a_exporta_part.setEnabled(False)
         self.feina = Feina(
@@ -266,6 +270,8 @@ class AnalisiMixin:
         self.b_guia.setEnabled(True)
         self.b_audio_ini.setEnabled(True)
         self.b_audio_fi.setEnabled(True)
+        self.b_analisi_ini.setEnabled(True)
+        self.b_analisi_fi.setEnabled(True)
         self.a_exporta.setEnabled(True)
         self.a_exporta_part.setEnabled(True)
         self.registra("FET ✅ — ara pots revisar el visor i fer «Exporta WAV's».")
