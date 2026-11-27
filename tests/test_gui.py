@@ -6241,7 +6241,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         # Defecte pensat per a un tema de tempo constant: un sol tram.
         self.assertEqual(d.valors(), (62, 0.0001))
         self.assertEqual(d.unitat(), "negra")
-        self.assertEqual(d.motor(), "nostre")
+        self.assertEqual(d.motor(), "qm_beats")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
         self.assertEqual(d.mode(), "fixa")
@@ -6271,6 +6271,10 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d.sp_tol.setValue(100)
         self.assertAlmostEqual(d.valors()[1], 0.001, places=9)
         self.assertEqual(d.mode(), "fixa")
+        modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
+        self.assertEqual(modes, ["adaptatiu", "fixa", "encaix"])
+        d.cb_mode.setCurrentIndex(d.cb_mode.findData("encaix"))
+        self.assertEqual(d.mode(), "encaix")
         d.cb_mode.setCurrentIndex(d.cb_mode.findData("adaptatiu"))
         self.assertEqual(d.mode(), "adaptatiu")
         d.deleteLater()
@@ -6292,7 +6296,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                   for i in range(d.cb_abast.count())]
         self.assertEqual(abasts, ["tot", "clip"])
         self.assertEqual(d.abast(), "clip")
-        self.assertEqual(d.motor(), "nostre")
+        self.assertEqual(d.motor(), "qm_beats")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm"))
         self.assertEqual(d.motor(), "qm")
         d.sp_sens.setValue(80)
@@ -6312,8 +6316,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
         self.assertEqual(motors, ["qm", "qm_beats", "nostre"])
-        # Per defecte, el motor intern (el que clava el 97,88 BPM del tema).
-        self.assertEqual(d.motor(), "nostre")
+        # Per defecte, QM només beats (el grid del calibratge manual a 97,88).
+        self.assertEqual(d.motor(), "qm_beats")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.deleteLater()

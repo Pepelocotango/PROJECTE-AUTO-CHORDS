@@ -1262,6 +1262,8 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         if mode == "adaptatiu":
             grid_txt = (f"adaptatiu · deriva ≤ {float(tol_ms):.0f} ms · "
                         f"{int(min_c)}–{int(max_c)} compassos")
+        elif mode == "encaix":
+            grid_txt = f"encaixa a beats (minimax) · cada {cada} compassos"
         else:
             grid_txt = f"1 BPM cada {cada} compassos · fusió {tol * 100:.3f} %"
         self.registra(f"Detectant el tempo per trams ({abast_txt}; "

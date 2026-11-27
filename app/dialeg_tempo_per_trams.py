@@ -50,12 +50,12 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_motor.addItem("Queen Mary (beats + compassos)", "qm")
         self.cb_motor.addItem("Queen Mary (només beats)", "qm_beats")
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
-        self.cb_motor.setCurrentIndex(self.cb_motor.findData("nostre"))
+        self.cb_motor.setCurrentIndex(self.cb_motor.findData("qm_beats"))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
-            "«Beats + compassos» (recomanat) ancora les fronteres als "
-            "downbeats de QM i evita trams espuris; «només beats» infereix "
-            "els compassos comptant; «nostre» és el motor intern, més ràpid.")
+            "«Només beats» (per defecte) és el grid que encaixa amb el "
+            "calibratge manual; «beats + compassos» ancora les fronteres als "
+            "downbeats de QM; «nostre» és el motor intern, més ràpid.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSlider(Qt.Horizontal)
@@ -72,11 +72,13 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_mode = QComboBox()
         self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
         self.cb_mode.addItem("Graella fixa (cada N compassos)", "fixa")
+        self.cb_mode.addItem("Encaixa a beats (minimax)", "encaix")
         self.cb_mode.setCurrentIndex(self.cb_mode.findData("fixa"))
         self.cb_mode.setToolTip(
-            "Adaptativa tria trams de durada variable: llargs on el tempo és "
-            "estable i curts on doblega, amb una deriva màxima per tram. La "
-            "graella fixa mesura un BPM cada N compassos.")
+            "Adaptativa tria trams de durada variable amb deriva màxima. La "
+            "graella fixa mesura un BPM cada N compassos. «Encaixa a beats» "
+            "fa la mateixa graella però ajusta el BPM de cada tram per "
+            "minimax als beats detectats (no el deriva dels extrems).")
         form.addRow("Mode:", self.cb_mode)
 
         self.sp_eps = QSlider(Qt.Horizontal)
@@ -241,7 +243,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         return float(self.sp_sens.value())
 
     def mode(self):
-        """`"adaptatiu"` o `"fixa"`."""
+        """`"adaptatiu"`, `"fixa"` o `"encaix"`."""
         return self.cb_mode.currentData() or "adaptatiu"
 
     def tolerancia_ms(self):

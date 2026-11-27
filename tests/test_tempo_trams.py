@@ -810,6 +810,56 @@ class MarcadorsTempoTests(unittest.TestCase):
             self.assertEqual(obtingut[3:], volgut[3:])
 
 
+class TestEncaixaBeats(unittest.TestCase):
+    """«Encaixa a beats»: BPM per minimax, no derivat dels extrems."""
+
+    @staticmethod
+    def _beats(bpm=120.0, durada=60.0, jitter=0.0):
+        per = 60.0 / float(bpm)
+        out = []
+        t = 0.0
+        k = 0
+        while t < durada:
+            out.append(round(t, 6))
+            t += per + (jitter if k % 2 == 0 else -jitter)
+            k += 1
+        return out
+
+    def test_bpm_minimax_tempo_constant(self):
+        b = self._beats(120.0, 60.0)
+        self.assertAlmostEqual(tempo.bpm_minimax(b), 120.0, places=4)
+
+    def test_bpm_minimax_amb_jitter(self):
+        b = self._beats(120.0, 60.0, jitter=0.008)
+        bpm = tempo.bpm_minimax(b)
+        self.assertIsNotNone(bpm)
+        self.assertAlmostEqual(bpm, 120.0, delta=0.15)
+
+    def test_refit_conserva_fronteres_i_canvia_bpm(self):
+        b = self._beats(120.0, 60.0)
+        out = tempo.refit_trams_minimax([(0.0, 60.0, 100.0, 4, 4)], b)
+        self.assertEqual(out[0][:2], (0.0, 60.0))
+        self.assertAlmostEqual(float(out[0][2]), 120.0, delta=0.05)
+
+    def test_pipeline_encaix(self):
+        b = self._beats(120.0, 60.0, jitter=0.008)
+        tr, _avisos = pipeline.mapa_tempo_de_beats(
+            b, 60.0, 4, 4, cada_compassos=16, tolerancia=0.0001,
+            encaix=True, permet_ultim_fraccionari=True)
+        self.assertTrue(tr)
+        self.assertAlmostEqual(float(tr[-1][2]), 120.0, delta=0.2)
+
+    def test_bpm_minimax_amb_forat_usa_el_tram_contigu(self):
+        b = self._beats(120.0, 30.0)
+        # Segon tram després d'un forat (no superposat: si no, els índexs
+        # barrejarien dos grids i el resultat no seria cap BPM real).
+        b = b + [round(b[-1] + 5.0 + x, 6)
+                 for x in self._beats(120.0, 20.0)]
+        bpm = tempo.bpm_minimax(b)
+        self.assertIsNotNone(bpm)
+        self.assertAlmostEqual(bpm, 120.0, delta=0.3)
+
+
 class TestMapaTempoDeBeats(unittest.TestCase):
     """`pipeline.mapa_tempo_de_beats`: N enter i excepció de l'últim clip."""
 

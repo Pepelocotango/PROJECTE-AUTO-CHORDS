@@ -361,7 +361,7 @@ def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
                         tolerancia=0.01, beat_unit=None,
                         permet_ultim_fraccionari=False, adaptatiu=False,
                         tolerancia_ms=25.0, min_compassos=2,
-                        max_compassos=24, downbeats=None):
+                        max_compassos=24, downbeats=None, encaix=False):
     """Construeix un mapa de trams a partir de **beats ja detectats**.
 
     És la meitat pura de «Detecta el tempo per trams». En mode fix agrupa els
@@ -374,7 +374,17 @@ def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
     """
     durada = float(durada or 0.0)
     beats = [float(t) for t in (beats or ())]
-    if adaptatiu:
+    if encaix:
+        # Mateixa segmentació que la graella fixa, però el BPM de cada tram
+        # s'ajusta per minimax als beats (no es deriva dels extrems).
+        trams, _offset = tempo.beats_a_trams(
+            beats, durada, num=int(num), den=int(den),
+            cada_compassos=int(cada_compassos),
+            tolerancia=float(tolerancia), offset=None, beat_unit=beat_unit,
+            downbeats=downbeats)
+        if trams:
+            trams = tempo.refit_trams_minimax(trams, beats)
+    elif adaptatiu:
         trams, _offset = tempo.beats_a_trams_adaptatiu(
             beats, durada, num=int(num), den=int(den),
             tolerancia_ms=float(tolerancia_ms),

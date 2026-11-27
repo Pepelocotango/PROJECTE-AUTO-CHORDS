@@ -1210,6 +1210,68 @@ def beats_a_trams(beats, durada, num=4, den=4, cada_compassos=4,
     return trams, offset
 
 
+def bpm_minimax(beats, t0=None, bpm_min=BPM_MIN, bpm_max=BPM_MAX):
+    """BPM que **minimitza el pitjor desajust** dels beats a una graella.
+
+    La fase s'ancora a `t0` (per defecte el primer beat). El màxim de
+    desviacions respecte d'una recta de període `p` és convex en `p`, així que
+    es resol per cerca ternària. És el criteri que fa servir l'ull humà quan
+    compara beats amb graella: cap beat no queda més enllà de X ms.
+
+    Retorna `None` si no hi ha prou beats (calen ≥ 3) o si el tram té un forat
+    del tracker (només s'usa el tram contigu des de `t0`).
+    """
+    ts = sorted(float(t) for t in (beats or ()))
+    if len(ts) < 3:
+        return None
+    if t0 is None:
+        t0 = ts[0]
+    t0 = float(t0)
+    ts = [t for t in ts if t >= t0 - 1e-6]
+    if len(ts) < 3:
+        return None
+    # Un forat del tracker invalidaria els índexs i el BPM.
+    med = _ibi_mediana(ts)
+    if med > 0:
+        for i in range(len(ts) - 1):
+            if ts[i + 1] - ts[i] > 1.8 * med:
+                ts = ts[:i + 1]
+                break
+    if len(ts) < 3:
+        return None
+    lo = 60.0 / float(bpm_max)
+    hi = 60.0 / float(bpm_min)
+
+    def _err(period):
+        return max(abs(t - (t0 + i * period))
+                   for i, t in enumerate(ts))
+
+    for _ in range(80):
+        m1 = lo + (hi - lo) / 3.0
+        m2 = hi - (hi - lo) / 3.0
+        if _err(m1) <= _err(m2):
+            hi = m2
+        else:
+            lo = m1
+    bpm = 60.0 / ((lo + hi) / 2.0)
+    if not (bpm_min - 1e-9 <= bpm <= bpm_max + 1e-9):
+        return None
+    return bpm
+
+
+def refit_trams_minimax(trams, beats):
+    """Refà el BPM de cada tram amb l'ajust **minimax** als seus beats."""
+    ts = sorted(float(t) for t in (beats or ()))
+    out = []
+    for t in (trams or ()):
+        ini, fi, bpm, num, den = (float(t[0]), float(t[1]), float(t[2]),
+                                  int(t[3]), int(t[4]))
+        bts = [x for x in ts if ini - 1e-6 <= x <= fi + 1e-6]
+        bpm2 = bpm_minimax(bts, t0=bts[0] if bts else None)
+        out.append((ini, fi, float(bpm2) if bpm2 else bpm, num, den))
+    return out
+
+
 def beats_a_trams_adaptatiu(beats, durada, num=4, den=4,
                             tolerancia_ms=25.0, min_compassos=2,
                             max_compassos=24, offset=None, beat_unit=None,

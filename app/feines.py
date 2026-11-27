@@ -161,6 +161,7 @@ class FilTempoTrams(QThread):
                         beat_unit=self._beat_unit,
                         permet_ultim_fraccionari=self._es_ultim,
                         adaptatiu=(self._mode == "adaptatiu"),
+                        encaix=(self._mode == "encaix"),
                         tolerancia_ms=self._tol_ms,
                         min_compassos=self._min_comp,
                         max_compassos=self._max_comp,
@@ -174,6 +175,7 @@ class FilTempoTrams(QThread):
                         beat_unit=self._beat_unit,
                         permet_ultim_fraccionari=True,
                         adaptatiu=(self._mode == "adaptatiu"),
+                        encaix=(self._mode == "encaix"),
                         tolerancia_ms=self._tol_ms,
                         min_compassos=self._min_comp,
                         max_compassos=self._max_comp, downbeats=dbs)
