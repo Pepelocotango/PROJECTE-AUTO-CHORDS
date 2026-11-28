@@ -38,6 +38,7 @@ from . import icones  # noqa: E402
 from . import panell_xifrat  # noqa: E402
 from . import plataforma  # noqa: E402
 from . import tempo_map  # noqa: E402
+from . import tempo as tempo_mod  # noqa: E402
 from . import mapa_tempo  # noqa: E402
 
 # Sempre a un directori ESCRIPTIBLE: en una AppImage muntada la carpeta del
@@ -1315,6 +1316,10 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         rang_marcadors = None
         if mode == "v2" and abast == "tot" and hasattr(vr, "rang_analisi"):
             rang_marcadors = vr.rang_analisi()
+        pickup_meter = tail_meter = None
+        if abast == "tot" and trams_tempo:
+            pickup_meter = (int(trams_tempo[0][3]), int(trams_tempo[0][4]))
+            tail_meter = (int(trams_tempo[-1][3]), int(trams_tempo[-1][4]))
         if abast == "clip":
             num, den = int(tr[3]), int(tr[4])
             bpm_hint = float(tr[2])
@@ -1332,6 +1337,14 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                 beat_unit = vr.unitat_de_tram(main_tram)
             else:
                 beat_unit = bpm_unit_mod.unitat_per_defecte(num, den)
+        meter_regions = None
+        if abast == "tot" and mode == "v2":
+            raw_regions = [
+                (float(t[0]), float(t[1]), int(t[3]), int(t[4]),
+                 vr.unitat_de_tram(t), getattr(t, "agrupacio", "") or "")
+                for t in trams_tempo]
+            meter_regions = tempo_mod.normalitza_regions_compas(
+                raw_regions, durada, num, den, beat_unit)
         self._atura_si_sona("detecció de tempo per trams")
         b = self.opcions.get("bpm", {})
         abast_txt = "clip seleccionat" if abast == "clip" else "tota la cançó"
@@ -1358,7 +1371,9 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             sensibilitat=float(sens), abast=abast, rang=rang, idx=idx,
             es_ultim=es_ultim, bpm_hint=bpm_hint, mode=mode,
             tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
-            max_compassos=int(max_c), rang_marcadors=rang_marcadors)
+            max_compassos=int(max_c), rang_marcadors=rang_marcadors,
+            pickup_meter=pickup_meter, tail_meter=tail_meter,
+            meter_regions=meter_regions)
         fil.feta.connect(self._tempo_trams_fet)
         fil.missatge.connect(self._progres_trams_missatge)
         fil.cancelat.connect(self._tempo_trams_cancelat)
@@ -1448,6 +1463,20 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                 downbeats, ini, fi)
         else:
             nous = trams
+            regs = (res or {}).get("meter_regions") or []
+            if regs and trams:
+                def _regio_de(t):
+                    for reg in regs:
+                        if (float(reg[0]) - 1e-6 <= float(t[0])
+                                < float(reg[1]) - 1e-6):
+                            return reg
+                    return regs[-1]
+                nous = []
+                for t in trams:
+                    reg = _regio_de(t)
+                    nous.append(mapa_tempo.TramMapa(
+                        float(t[0]), float(t[1]), float(t[2]), "normal",
+                        f"{int(t[3])}/{int(t[4])}", reg[5], None, reg[4]))
             beats_mostrar = beats
             down_mostrar = downbeats
         beats_abans = list(getattr(vr, "qm_beats", None) or ())

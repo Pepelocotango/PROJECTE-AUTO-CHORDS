@@ -22,9 +22,18 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   rang i crea el pickup/cua amb el primer/últim BPM. `pipeline.mapa_tempo_v2`
   fa la conversió al mapa de l'app i valida compassos.
 - Motor **Auto** només per al mode v2: prova QM (amb compassos), QM
-  (només beats) i el motor intern, amb la unitat triada, la del compàs i
-  `negra`; tria la combinació vàlida amb el p95/cobertura millor i el BPM més
-  a prop del tram principal. Cada intent surt al log/progrés.
+  (només beats) i el motor intern, amb unitats que dividixen tots els
+  compassos de l'usuari; descarta candidats amb p95/cobertura fora de
+  tolerància i prioritza el BPM del tram principal abans del p95. Cada intent
+  surt al log/progrés.
+- La fusió de trams de la v2 es revalida: no es fusiona si el tram resultant
+  incomplix p95, residu final o cobertura.
+- El pickup i la cua de `mapa_tempo_v2` usen el compàs del primer/últim tram
+  actual de l'usuari (Tina: pickup 1/4), no el compàs principal.
+- El **mapa de compàs de l'usuari mana**: les seues regions i fronteres
+  s'usen per generar les línies de compàs i per dividir els clips (Foo:
+  4/4→7/4→4/4→7/4→4/4; Tina: 2/4). L'app no infereix cap `x/x`; si una unitat
+  no dividix tots els compassos, el candidat es descarta amb avís.
 - `pipeline.mapa_tempo_v2` permet l'últim tram fraccionari i el pickup/cua;
   també s'ha corregit este permís al mapa fix/encaix.
 - Tests: `tests/test_tempo_v2_pipeline.py` i casos de GUI/fil; la resta de

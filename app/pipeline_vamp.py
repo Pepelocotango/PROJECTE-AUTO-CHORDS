@@ -407,7 +407,9 @@ def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
 def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
                   downbeats=None, t0=None, t1=None, tolerancia_ms=40.0,
                   tolerancia_bpm=1.0, min_compassos=2, max_compassos=None,
-                  min_cobertura=0.95, permet_ultim_fraccionari=False):
+                  min_cobertura=0.95, permet_ultim_fraccionari=False,
+                  pickup_meter=None, tail_meter=None,
+                  meter_regions=None):
     """Mapa de tempo amb el classificador **v2** (`tempo.classifica_i_segmenta`).
 
     És la versió per a l'app de la funció pura: retorna tuples
@@ -415,6 +417,12 @@ def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
     `t0`–`t1` és el dels marcadors d'anàlisi; el que hi ha abans és un pickup
     amb el primer BPM i el que hi ha després és una cua amb l'últim BPM.
     Els límits de compàs es validen amb `tempo_map` com la resta de mapes.
+
+    Si es passa `meter_regions`, el compàs de l'usuari és la font de veritat:
+    les fronteres de regió són talls obligatoris i les línies de compàs
+    s'hi generen a partir dels beats. No s'infereix cap compàs; en canvi, un
+    canvi de compàs no incrementa el nombre de trams de TEMPO, només dividix
+    el clip final amb el compàs que l'usuari ha marcat.
 
     No toca la GUI ni desa res. Retorna `(trams, avisos)`.
     """
@@ -432,8 +440,19 @@ def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
         t0, t1 = 0.0, durada
     if t1 <= t0:
         return [], ["v2: el rang dels marcadors és buit"]
+    regs = (tempo.normalitza_regions_compas(
+        meter_regions, durada, num=int(num), den=int(den),
+        beat_unit=beat_unit) if meter_regions else [])
+    avisos = []
+    cuts = dbs
+    if regs:
+        cuts, avisos_c = tempo.talls_de_compas_usuari(
+            beats, regs, t0, t1, beat_unit, durada)
+        avisos.extend(avisos_c)
+        if cuts is None:
+            return [], avisos
     r = tempo.classifica_i_segmenta(
-        beats, downbeats=dbs, num=int(num), den=int(den),
+        beats, downbeats=cuts, num=int(num), den=int(den),
         beat_unit=beat_unit, t0=t0, t1=t1,
         tolerancia_ms=float(tolerancia_ms),
         tolerancia_bpm=float(tolerancia_bpm),
@@ -441,20 +460,42 @@ def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
         max_compassos=(None if max_compassos is None
                        else int(max_compassos)),
         min_cobertura=float(min_cobertura))
-    avisos = []
     if r.get("estat") not in ("ESTABLE", "VARIABLE") or not r.get("trams"):
         mot = r.get("motiu") or r.get("estat") or "sense mapa"
-        return [], [f"v2: {mot}"]
-    raw = [(float(a), float(b), float(bpm), int(num), int(den))
-           for (a, b, bpm) in r["trams"]]
+        return [], [f"v2: {mot}"] + avisos
+    if regs:
+        raw = []
+        for a, b, bpm in r["trams"]:
+            for reg in regs:
+                ini, fi, rnum, rden = reg[0], reg[1], reg[2], reg[3]
+                lo = max(float(a), float(ini))
+                hi = min(float(b), float(fi))
+                if hi - lo > 1e-9:
+                    raw.append((lo, hi, float(bpm), int(rnum), int(rden)))
+        raw.sort(key=lambda t: (t[0], t[1]))
+    else:
+        raw = [(float(a), float(b), float(bpm), int(num), int(den))
+               for (a, b, bpm) in r["trams"]]
     if raw and raw[0][0] > 1e-6:
         avisos.append(
             f"v2: pickup 0–{raw[0][0]:.3f}s amb el primer BPM")
-        raw.insert(0, (0.0, raw[0][0], raw[0][2], int(num), int(den)))
+        if pickup_meter:
+            pn, pd = int(pickup_meter[0]), int(pickup_meter[1])
+        elif regs:
+            pn, pd = int(regs[0][2]), int(regs[0][3])
+        else:
+            pn, pd = int(num), int(den)
+        raw.insert(0, (0.0, raw[0][0], raw[0][2], pn, pd))
     if raw and durada - raw[-1][1] > 1e-6:
         avisos.append(
             f"v2: cua {raw[-1][1]:.3f}–{durada:.3f}s amb l'últim BPM")
-        raw.append((raw[-1][1], durada, raw[-1][2], int(num), int(den)))
+        if tail_meter:
+            tn, td = int(tail_meter[0]), int(tail_meter[1])
+        elif regs:
+            tn, td = int(regs[-1][2]), int(regs[-1][3])
+        else:
+            tn, td = int(num), int(den)
+        raw.append((raw[-1][1], durada, raw[-1][2], tn, td))
     try:
         trams, _ns, avisos_n = tempo_map.ajusta_compassos_sencers(
             raw, estricte=False,

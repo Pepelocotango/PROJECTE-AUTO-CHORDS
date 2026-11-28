@@ -1367,6 +1367,188 @@ def _talls_de_compas(beats, downbeats, t0, t1, bpb):
     return out
 
 
+def _camps_regio_compas(regio):
+    """Llig una regió de compàs heterogènia i en torna els sis camps."""
+    if isinstance(regio, dict):
+        ini = regio.get("ini")
+        fi = regio.get("fi")
+        num = regio.get("num")
+        den = regio.get("den")
+        unit = regio.get("beat_unit")
+        agr = regio.get("agrupacio", "")
+    else:
+        ini = getattr(regio, "ini", None)
+        fi = getattr(regio, "fi", None)
+        num = getattr(regio, "num", None)
+        den = getattr(regio, "den", None)
+        unit = getattr(regio, "beat_unit", None)
+        agr = getattr(regio, "agrupacio", "")
+        if ini is None and isinstance(regio, (tuple, list)):
+            try:
+                ini, fi, num, den = regio[:4]
+                if len(regio) >= 5:
+                    unit = regio[4]
+                if len(regio) >= 6:
+                    agr = regio[5]
+            except (IndexError, TypeError, ValueError):
+                raise ValueError("Regió de compàs no vàlida") from None
+    try:
+        ini, fi = float(ini), float(fi)
+        num, den = int(num), int(den)
+    except (TypeError, ValueError):
+        raise ValueError("Regió de compàs no vàlida") from None
+    if num <= 0 or den <= 0 or fi <= ini:
+        raise ValueError("Regió de compàs no vàlida")
+    unit = bpm_unit.normalitza(unit or bpm_unit.unitat_per_defecte(num, den))
+    if not bpm_unit.encaixa_en_compas(unit, num, den):
+        unit = bpm_unit.unitat_per_defecte(num, den)
+    return ini, fi, num, den, unit, str(agr or "")
+
+
+def normalitza_regions_compas(regions, durada, num=4, den=4,
+                              beat_unit=None):
+    """Regions de compàs contigües que cobreixen tota la WAV.
+
+    L'entrada pot ser una llista de tuples ``(ini, fi, num, den[, unitat
+    [, agrupació]])``, diccionaris o objectes amb eixos camps. Les regions
+    del mateix compàs i unitat se separen només si l'usuari ha posat una
+    frontera de compàs real. No s'infereix cap compàs: el que arriba és el
+    que mana.
+    """
+    durada = float(durada or 0.0)
+    if durada <= 0:
+        return []
+    unit_def = bpm_unit.normalitza(
+        beat_unit or bpm_unit.unitat_per_defecte(num, den))
+    if not bpm_unit.encaixa_en_compas(unit_def, num, den):
+        unit_def = bpm_unit.unitat_per_defecte(num, den)
+    fallback = (int(num), int(den), unit_def, "")
+    entrada = []
+    for regio in (regions or ()):
+        ini, fi, rnum, rden, runit, ragr = _camps_regio_compas(regio)
+        ini = max(0.0, min(durada, ini))
+        fi = max(0.0, min(durada, fi))
+        if fi - ini <= 1e-9:
+            continue
+        entrada.append((ini, fi, rnum, rden, runit, ragr))
+    if not entrada:
+        return [(0.0, durada, *fallback)]
+    entrada.sort(key=lambda r: (r[0], r[1]))
+
+    out = []
+
+    def _afegeix(a, b, rnum, rden, runit, ragr):
+        if b - a <= 1e-9:
+            return
+        if out:
+            p = out[-1]
+            if (abs(p[1] - a) <= 1e-9
+                    and (p[2], p[3], p[4], p[5])
+                    == (rnum, rden, runit, ragr)):
+                out[-1] = (p[0], b, rnum, rden, runit, ragr)
+                return
+        out.append((a, b, rnum, rden, runit, ragr))
+
+    cur = 0.0
+    for ini, fi, rnum, rden, runit, ragr in entrada:
+        if ini > cur + 1e-9:
+            if out:
+                p = out[-1]
+                _afegeix(cur, ini, p[2], p[3], p[4], p[5])
+            else:
+                _afegeix(cur, ini, rnum, rden, runit, ragr)
+            cur = ini
+        if fi <= cur + 1e-9:
+            continue
+        ini = max(ini, cur)
+        _afegeix(ini, fi, rnum, rden, runit, ragr)
+        cur = max(cur, fi)
+    if cur < durada - 1e-9:
+        if out:
+            p = out[-1]
+            _afegeix(cur, durada, p[2], p[3], p[4], p[5])
+        else:
+            _afegeix(cur, durada, *fallback)
+    if not out:
+        return [(0.0, durada, *fallback)]
+    return out
+
+
+def unitat_compatible_regions(regions, beat_unit):
+    """True si la unitat del detector dividix exactament tots els compassos."""
+    unit = bpm_unit.normalitza(beat_unit)
+    per = bpm_unit.factor(unit)
+    if per <= 0:
+        return False
+    for regio in (regions or ()):
+        try:
+            _ini, _fi, num, den, _unit, _agr = _camps_regio_compas(regio)
+        except ValueError:
+            return False
+        bpb = (float(num) * 4.0 / float(den)) / per
+        if bpb < 1.0 or abs(bpb - round(bpb)) > 1e-6:
+            return False
+    return True
+
+
+def talls_de_compas_usuari(beats, regions, t0, t1, beat_unit,
+                           durada=None):
+    """Línies de compàs a partir del mapa de compàs de l'usuari.
+
+    Les fronteres de les regions són talls obligatoris. Dins de cada regió
+    s'afigen les línies esperades a cada ``bpb`` polsos, arrapades al beat
+    detectat més pròxim. ``beat_unit`` és la unitat que ha seguit el detector
+    (no la unitat de visualització de cada regió). No infereix cap compàs.
+    """
+    regiones = normalitza_regions_compas(
+        regions, durada if durada is not None else (t1 or 0.0))
+    if not regiones:
+        return None, ["v2: no hi ha regions de compàs"]
+    if not unitat_compatible_regions(regiones, beat_unit):
+        return None, [
+            f"v2: la unitat {bpm_unit.normalitza(beat_unit)} no dividix "
+            "tots els compassos del mapa"]
+    t0 = float(t0)
+    t1 = float(t1)
+    bts = sorted({round(float(t), 9) for t in (beats or ())
+                  if t0 - 1e-6 <= float(t) <= t1 + 1e-6})
+    cuts = [t0, t1]
+    avisos = []
+    per = bpm_unit.factor(bpm_unit.normalitza(beat_unit))
+    for ini, fi, num, den, _unit, _agr in regiones:
+        if fi <= t0 + 1e-9 or ini >= t1 - 1e-9:
+            continue
+        a = max(ini, t0)
+        b = min(fi, t1)
+        cuts.extend((a, b))
+        bs = [x for x in bts if ini - 1e-6 <= x <= fi + 1e-6]
+        if len(bs) < 2:
+            avisos.append(
+                f"v2: la regió {ini:.3f}–{fi:.3f}s no té prou beats per "
+                "situar-hi les línies de compàs")
+            continue
+        p = _ibi_mediana(bs)
+        bpb = int(round((float(num) * 4.0 / float(den)) / per))
+        if p <= 0 or bpb < 1:
+            continue
+        bar = p * bpb
+        k = 1
+        while ini + k * bar < fi - 1e-9:
+            esperat = ini + k * bar
+            proper = min(bs, key=lambda x: abs(x - esperat))
+            if abs(proper - esperat) <= 0.25 * p:
+                esperat = proper
+            if t0 - 1e-6 <= esperat <= t1 + 1e-6:
+                cuts.append(esperat)
+            k += 1
+    out = []
+    for x in sorted(cuts):
+        x = max(t0, min(t1, float(x)))
+        if not out or abs(x - out[-1]) > 1e-6:
+            out.append(x)
+    return out, avisos
+
+
 def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
                           beat_unit=None, t0=None, t1=None,
                           tolerancia_ms=40.0, tolerancia_bpm=1.0,
@@ -1496,14 +1678,19 @@ def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
         motiu = "no s'ha pogut ajustar cap període"
         return {"estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
                 "diagnostic": {"motiu": motiu}, "motiu": motiu}
-    constant = (
-        st["e_p95_s"] <= tol
-        and st["e_final_s"] <= tol
-        and st["cobertura"] >= min_cob
-        and (tol_bpm is None
-             or st["e_bpm"] is None
-             or st["e_bpm"] <= tol_bpm)
-    )
+
+    def _valida_fit(c):
+        return bool(
+            c is not None
+            and c["e_p95_s"] <= tol
+            and c["e_final_s"] <= tol
+            and c["cobertura"] >= min_cob
+            and (tol_bpm is None
+                 or c["e_bpm"] is None
+                 or c["e_bpm"] <= tol_bpm)
+        )
+
+    constant = _valida_fit(st)
     cuts = _talls_de_compas(bts, downbeats, t0, t1, bpb)
     n_compassos = (len(cuts) - 1) if cuts and len(cuts) >= 2 else None
     diag = {
@@ -1541,13 +1728,7 @@ def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
             return None
         ts = [t for t in bts if a - 1e-6 <= t <= b + 1e-6]
         c = _stats(ts)
-        if c is None:
-            return None
-        if (c["e_p95_s"] > tol or c["e_final_s"] > tol
-                or c["cobertura"] < min_cob):
-            return None
-        if (c["e_bpm"] is not None and tol_bpm is not None
-                and c["e_bpm"] > tol_bpm):
+        if not _valida_fit(c):
             return None
         return c
 
@@ -1612,7 +1793,7 @@ def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
                 a0, _b0, _c0 = merged[-1]
                 ts = [t for t in bts if a0 - 1e-6 <= t <= b + 1e-6]
                 cm = _stats(ts)
-                if cm is not None:
+                if _valida_fit(cm):
                     merged[-1] = (a0, b, cm)
                     fusionats += 1
                     continue

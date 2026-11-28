@@ -89,7 +89,8 @@ class FilTempoTrams(QThread):
                  motor=None, sensibilitat=50.0, abast="tot", rang=None,
                  idx=None, es_ultim=False, bpm_hint=None, mode="fixa",
                  tolerancia_ms=25.0, min_compassos=2, max_compassos=24,
-                 rang_marcadors=None):
+                 rang_marcadors=None, pickup_meter=None, tail_meter=None,
+                 meter_regions=None):
         super().__init__(parent)
         self._wav = wav
         self._durada = float(durada)
@@ -114,6 +115,13 @@ class FilTempoTrams(QThread):
         self._max_comp = int(max_compassos)
         self._rang_marcadors = (tuple(float(x) for x in rang_marcadors)
                                 if rang_marcadors else None)
+        self._pickup_meter = (tuple(int(x) for x in pickup_meter)
+                              if pickup_meter else None)
+        self._tail_meter = (tuple(int(x) for x in tail_meter)
+                            if tail_meter else None)
+        self._meter_regions = tempo.normalitza_regions_compas(
+            meter_regions, self._durada, num=self._num, den=self._den,
+            beat_unit=self._beat_unit) if meter_regions else []
         self._cancelat = False
 
     def cancel_la(self):
@@ -161,20 +169,28 @@ class FilTempoTrams(QThread):
         return self._detecta_beats_motor(motor, self._beat_unit)
 
     def _units_auto(self):
-        """Unitats que prova l'auto: la triada, la del compàs i el pols."""
+        """Unitats que prova l'auto: les del compàs i les que hi caben."""
         base = bpm_unit.normalitza(self._beat_unit)
         default = bpm_unit.unitat_per_defecte(self._num, self._den)
-        candidates = [base, default, "negra"]
-        # 6/8: el pols pot ser negra (3/compàs) o negra amb punt (2/compàs);
-        # no cal provar la corxera, que dona la meitat del tempo.
-
+        if self._meter_regions:
+            candidates = [base, "negra", "corxera", "semicorxera",
+                          "negra_punt", "blanca"]
+            for reg in self._meter_regions:
+                candidates.append(reg[4])
+        else:
+            candidates = [base, default, "negra"]
         out = []
         for unit in candidates:
             unit = bpm_unit.normalitza(unit)
-            if (unit not in out
-                    and bpm_unit.encaixa_en_compas(
-                        unit, self._num, self._den)):
-                out.append(unit)
+            if unit in out:
+                continue
+            if self._meter_regions:
+                if not tempo.unitat_compatible_regions(
+                        self._meter_regions, unit):
+                    continue
+            elif not bpm_unit.encaixa_en_compas(unit, self._num, self._den):
+                continue
+            out.append(unit)
         return out
 
     def _mapa_v2_info(self, bts, dbs, unit):
@@ -191,6 +207,8 @@ class FilTempoTrams(QThread):
                 tolerancia_ms=self._tol_ms,
                 min_compassos=self._min_comp,
                 max_compassos=self._max_comp,
+                pickup_meter=self._pickup_meter,
+                tail_meter=self._tail_meter,
                 permet_ultim_fraccionari=self._es_ultim)
             trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
                      for (a, b, bpm, n, d) in trams_loc]
@@ -205,21 +223,38 @@ class FilTempoTrams(QThread):
             return trams, avisos, rr
         t0, t1 = (self._rang_marcadors if self._rang_marcadors
                   else (0.0, self._durada))
+        cuts = dbs
+        avisos_c = []
+        if self._meter_regions:
+            cuts, avisos_c = tempo.talls_de_compas_usuari(
+                bts, self._meter_regions, t0, t1, unit, self._durada)
+            if cuts is None:
+                rr = {
+                    "estat": "SENSE_DADES", "k_tempo": 0, "trams": [],
+                    "diagnostic": {"motiu": "; ".join(avisos_c)},
+                    "motiu": "; ".join(avisos_c),
+                }
+                return [], avisos_c, rr
         trams, avisos = pipeline.mapa_tempo_v2(
             bts, self._durada, num=self._num, den=self._den,
             beat_unit=unit, downbeats=dbs, t0=t0, t1=t1,
             tolerancia_ms=self._tol_ms,
             min_compassos=self._min_comp,
             max_compassos=self._max_comp,
-            permet_ultim_fraccionari=True)
+            pickup_meter=self._pickup_meter,
+            tail_meter=self._tail_meter,
+            permet_ultim_fraccionari=True,
+            meter_regions=self._meter_regions)
         rr = tempo.classifica_i_segmenta(
-            bts, downbeats=dbs, num=self._num, den=self._den,
+            bts, downbeats=cuts, num=self._num, den=self._den,
             beat_unit=unit, t0=t0, t1=t1,
             tolerancia_ms=self._tol_ms,
             tolerancia_bpm=1.0, tolerancia_fusio_bpm=0.3,
             min_beats_deriva=16, min_cobertura=0.95,
             min_compassos=self._min_comp,
             max_compassos=self._max_comp)
+        if avisos_c:
+            avisos = list(avisos_c) + list(avisos)
         return trams, avisos, rr
 
     def _auto_v2(self):
@@ -237,11 +272,16 @@ class FilTempoTrams(QThread):
                 bts = [float(t) for t in (det.get("beats") or ())]
                 dbs = [float(t) for t in (det.get("downbeats") or ())]
                 trams, avisos, rr = self._mapa_v2_info(bts, dbs, unit)
-                valid = (rr.get("estat") in ("ESTABLE", "VARIABLE")
-                         and bool(trams))
                 diag = rr.get("diagnostic") or {}
                 p95 = diag.get("e_p95_s")
                 cob = diag.get("cobertura")
+                tol = max(0.0, float(self._tol_ms)) / 1000.0
+                valid = (
+                    rr.get("estat") in ("ESTABLE", "VARIABLE")
+                    and bool(trams)
+                    and p95 is not None and float(p95) <= tol
+                    and cob is not None and float(cob) >= 0.95
+                )
                 bpm = (rr.get("trams") or [(None, None, None)])[0][2]
                 hint = self._bpm_hint
                 if bpm and hint:
@@ -251,14 +291,16 @@ class FilTempoTrams(QThread):
                 score = (
                     0 if valid else 1,
                     0 if hint_dist <= 0.1 else 1,
-                    hint_dist,
                     float(p95) if p95 is not None else 9.0,
                     -float(cob) if cob is not None else 0.0,
+                    hint_dist,
                     int(rr.get("k_tempo") or 0),
                 )
                 self.log(
                     f"auto: {motor}/{unit} → {rr.get('estat')} "
                     f"K={rr.get('k_tempo')} p95={p95} hint={hint_dist:.3f}")
+                if not valid:
+                    continue
                 if best_score is None or score < best_score:
                     best_score = score
                     best_res = {
@@ -281,7 +323,8 @@ class FilTempoTrams(QThread):
         res = {"trams": [], "bpm_base": None, "beats": [], "downbeats": [],
                "abast": self._abast, "rang": self._rang, "idx": self._idx,
                "motor": self._motor, "sensibilitat": self._sens,
-               "beat_unit": self._beat_unit}
+               "beat_unit": self._beat_unit,
+               "meter_regions": list(self._meter_regions)}
         if self._cancelat:
             self.cancelat.emit()
             return
@@ -332,7 +375,10 @@ class FilTempoTrams(QThread):
                             tolerancia_ms=self._tol_ms,
                             min_compassos=self._min_comp,
                             max_compassos=self._max_comp,
-                            permet_ultim_fraccionari=True)
+                            pickup_meter=self._pickup_meter,
+                            tail_meter=self._tail_meter,
+                            permet_ultim_fraccionari=True,
+                            meter_regions=self._meter_regions)
                 elif self._rang is not None:
                     ini, fi = float(self._rang[0]), float(self._rang[1])
                     bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]

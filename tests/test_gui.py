@@ -6706,6 +6706,73 @@ class TestTempoPerTramsGui(unittest.TestCase):
             if fil is not None:
                 fil.wait(500)
 
+    def test_v2_passa_el_compas_de_l_usuari_al_fil(self):
+        w = self.w
+        vr = w.visor_ref
+        vr.tempo_trams = [
+            app_main.mapa_tempo.TramMapa(0.0, 10.0, 120.0, "normal", "4/4"),
+            app_main.mapa_tempo.TramMapa(10.0, 20.0, 120.0, "normal", "6/8"),
+        ]
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.005)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "auto"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "v2"
+
+            def tolerancia_ms(self):
+                return 60.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                vist.update(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            regs = vist.get("meter_regions") or []
+            self.assertEqual([(r[2], r[3]) for r in regs],
+                             [(4, 4), (6, 8)])
+            self.assertAlmostEqual(regs[0][1], 10.0)
+            self.assertAlmostEqual(regs[0][0], 0.0)
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
     def test_fil_v2_usa_mapa_tempo_v2_i_marcadors(self):
         from app import feines
         vist = {}
@@ -6803,6 +6870,61 @@ class TestTempoPerTramsGui(unittest.TestCase):
             self.assertEqual(vist.get("beat_unit"), "negra")
             self.assertEqual(len(vist.get("trams", [])), 3)
             self.assertEqual(vist.get("bpm_base"), 152.5)
+        finally:
+            fil.wait(500)
+
+    def test_fil_v2_auto_prioritza_el_bpm_del_hint(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def __init__(self):
+                self._d = {"beats": [2.0, 2.5, 3.0, 3.5],
+                           "downbeats": [2.0, 4.0], "bpm": 98.15}
+
+            def get(self, k, default=None):
+                return self._d.get(k, default)
+
+        def _detecta(wav, **kw):
+            cridats.append((kw.get("motor"), kw.get("beat_unit")))
+            return _Det()
+
+        def _classifica(beats, **kw):
+            unit = kw.get("beat_unit")
+            p95 = 0.027 if unit == "semicorxera" else 0.030
+            bpm = 49.075 if unit == "semicorxera" else 98.15
+            return {"estat": "ESTABLE", "k_tempo": 1,
+                    "trams": [(2.0, 10.0, bpm)],
+                    "diagnostic": {"e_p95_s": p95, "cobertura": 1.0},
+                    "motiu": ""}
+
+        def _mapa(beats, durada, **kw):
+            unit = kw.get("beat_unit")
+            bpm = 49.075 if unit == "semicorxera" else 98.15
+            return ([(0.0, 2.0, bpm, 4, 4),
+                     (2.0, 10.0, bpm, 4, 4),
+                     (10.0, 20.0, bpm, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 62, 0.005, motor="auto",
+            beat_unit="negra", mode="v2", rang_marcadors=(2.0, 10.0),
+            bpm_hint=98.15, tolerancia_ms=60.0,
+            min_compassos=2, max_compassos=32)
+        with patch.object(feines.FilTempoTrams, "_units_auto",
+                          return_value=["negra", "semicorxera"]), \
+                patch.object(feines.beats_mod, "detecta",
+                             side_effect=_detecta), \
+                patch.object(feines.tempo, "classifica_i_segmenta",
+                             side_effect=_classifica), \
+                patch.object(feines.pipeline, "mapa_tempo_v2",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(vist.get("beat_unit"), "negra")
+            self.assertAlmostEqual(vist.get("bpm_base"), 98.15)
+            self.assertEqual(len(cridats), 6)
         finally:
             fil.wait(500)
 
@@ -6972,6 +7094,31 @@ class TestTempoPerTramsGui(unittest.TestCase):
         self.assertEqual(len(vr._undo_stack), abans + 1)
         vr.undo()
         self.assertNotEqual(len(vr.tempo_trams), 3)
+
+    def test_tot_preserva_compas_i_unitat_de_l_usuari(self):
+        w = self.w
+        vr = w.visor_ref
+        self.assertTrue(vr.aplica_tempo_trams([
+            (0.0, 14.0, 120.0, 4, 4),
+            (14.0, 20.0, 120.0, 6, 8)]))
+        res = {
+            "trams": [(0.0, 14.0, 120.0, 4, 4),
+                      (14.0, 20.0, 120.0, 6, 8)],
+            "bpm_base": 120.0,
+            "meter_regions": [
+                (0.0, 14.0, 4, 4, "negra", ""),
+                (14.0, 20.0, 6, 8, "negra", "3+3")],
+            "abast": "tot", "beats": [], "downbeats": [],
+        }
+        w._tempo_trams_fet(res)
+        self.assertEqual(len(vr.tempo_trams), 2)
+        self.assertEqual((vr.tempo_trams[0].num, vr.tempo_trams[0].den),
+                         (4, 4))
+        self.assertEqual((vr.tempo_trams[1].num, vr.tempo_trams[1].den),
+                         (6, 8))
+        self.assertEqual(vr.tempo_trams[0].beat_unit, "negra")
+        self.assertEqual(vr.tempo_trams[1].beat_unit, "negra")
+        self.assertEqual(vr.tempo_trams[1].agrupacio, "3+3")
 
     def test_sense_trams_avisa(self):
         w = self.w
