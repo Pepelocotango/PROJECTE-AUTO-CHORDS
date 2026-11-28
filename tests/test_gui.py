@@ -6706,6 +6706,148 @@ class TestTempoPerTramsGui(unittest.TestCase):
             if fil is not None:
                 fil.wait(500)
 
+    def test_v2_crea_el_lead_in_automaticament_si_no_esta_tallat(self):
+        w = self.w
+        vr = w.visor_ref
+        vr.tempo_trams = [
+            app_main.mapa_tempo.TramMapa(0.0, 20.0, 111.263902, "normal",
+                                         "4/4"),
+        ]
+        vr.marcadors = [0.278639, 18.0]
+        vr.marcador_tipus = {0.278639: "inici_analisi",
+                             18.0: "final_analisi"}
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.005)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "auto"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "v2"
+
+            def tolerancia_ms(self):
+                return 60.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                vist.update(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            lead = vist.get("lead_in")
+            self.assertIsNotNone(lead)
+            self.assertAlmostEqual(lead[1], 0.278639, places=6)
+            self.assertEqual((int(lead[3]), int(lead[4])), (1, 8))
+            regs = vist.get("meter_regions") or []
+            self.assertEqual([(r[2], r[3]) for r in regs], [(4, 4)])
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
+    def test_v2_detecta_el_lead_in_i_el_separa_del_cos(self):
+        w = self.w
+        vr = w.visor_ref
+        vr.tempo_trams = [
+            app_main.mapa_tempo.TramMapa(0.0, 10.0, 111.0, "normal", "1/8"),
+            app_main.mapa_tempo.TramMapa(10.0, 20.0, 100.0, "normal", "4/4"),
+        ]
+        vr.marcadors = [10.0, 18.0]
+        vr.marcador_tipus = {10.0: "inici_analisi", 18.0: "final_analisi"}
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.005)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "auto"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "v2"
+
+            def tolerancia_ms(self):
+                return 60.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                vist.update(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            lead = vist.get("lead_in")
+            self.assertIsNotNone(lead)
+            self.assertAlmostEqual(lead[1], 10.0)
+            self.assertEqual((int(lead[3]), int(lead[4])), (1, 8))
+            self.assertEqual(lead[5], "corxera")
+            regs = vist.get("meter_regions") or []
+            self.assertEqual([(r[2], r[3]) for r in regs], [(4, 4)])
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
     def test_v2_passa_el_compas_de_l_usuari_al_fil(self):
         w = self.w
         vr = w.visor_ref
@@ -7094,6 +7236,26 @@ class TestTempoPerTramsGui(unittest.TestCase):
         self.assertEqual(len(vr._undo_stack), abans + 1)
         vr.undo()
         self.assertNotEqual(len(vr.tempo_trams), 3)
+
+    def test_tot_preserva_el_lead_in_de_l_usuari(self):
+        w = self.w
+        vr = w.visor_ref
+        res = {
+            "trams": [(0.0, 10.0, 111.0, 1, 8),
+                      (10.0, 20.0, 100.0, 4, 4)],
+            "bpm_base": 100.0,
+            "meter_regions": [(10.0, 20.0, 4, 4, "negra", "")],
+            "lead_in": (0.0, 10.0, 111.0, 1, 8, "corxera", ""),
+            "abast": "tot", "beats": [], "downbeats": [],
+        }
+        w._tempo_trams_fet(res)
+        self.assertEqual(len(vr.tempo_trams), 2)
+        self.assertEqual((vr.tempo_trams[0].num, vr.tempo_trams[0].den),
+                         (1, 8))
+        self.assertEqual(vr.tempo_trams[0].beat_unit, "corxera")
+        self.assertEqual((vr.tempo_trams[1].num, vr.tempo_trams[1].den),
+                         (4, 4))
+        self.assertEqual(vr.tempo_trams[1].beat_unit, "negra")
 
     def test_tot_preserva_compas_i_unitat_de_l_usuari(self):
         w = self.w
@@ -8573,6 +8735,26 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.assertIsNotNone(out)
         self.assertEqual([(t.ini, t.fi, t.n) for t in out],
                          [(0.0, 8.0, 4.0), (8.0, 16.0, 4.0)])
+
+    def test_tall_qm_fallback_recalc_lead_in(self):
+        """El tall al primer beat cau al recalc normal si QM no té esquerra."""
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        tr = mapa_tempo.TramMapa(
+            0.0, 20.0, 111.263902, "normal", "4/4", "", None, "negra")
+        vr.tempo_trams = [tr]
+        vr.snap_on = True
+        vr.snap_mode = "qm_beats"
+        vr.qm_beats = [0.278639] + [0.278639 + i * 0.5
+                                    for i in range(1, 40)]
+        out = vr._parteix_tempo_nou(0.278639, [tr])
+        self.assertIsNotNone(out)
+        self.assertEqual(len(out), 2)
+        self.assertEqual((int(out[0][3]), int(out[0][4])), (1, 8))
+        self.assertAlmostEqual(out[0][1], 0.278639, places=6)
+        self.assertAlmostEqual(out[0][2], 107.666192, places=3)
+        self.assertEqual((int(out[1][3]), int(out[1][4])), (4, 4))
+        self.assertAlmostEqual(out[1][0], 0.278639, places=6)
 
     def test_tall_simple_qm_valida_el_nombre_de_beats(self):
         """7 beats no poden convertir-se en 8 negres de 4/4 via via ràpida."""

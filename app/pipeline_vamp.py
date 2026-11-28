@@ -404,12 +404,44 @@ def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
     return trams, list(avisos)
 
 
+def _normalitza_lead_in(lead_in, t0):
+    """Retorna `(fi, bpm, num, den)` d'un lead-in ja calculat, o None."""
+    if not lead_in:
+        return None
+    if isinstance(lead_in, dict):
+        ini = lead_in.get("ini")
+        fi = lead_in.get("fi")
+        bpm = lead_in.get("bpm")
+        num = lead_in.get("num")
+        den = lead_in.get("den")
+    else:
+        ini = getattr(lead_in, "ini", None)
+        fi = getattr(lead_in, "fi", None)
+        bpm = getattr(lead_in, "bpm", None)
+        num = getattr(lead_in, "num", None)
+        den = getattr(lead_in, "den", None)
+        if ini is None and isinstance(lead_in, (tuple, list)):
+            try:
+                ini, fi, bpm, num, den = lead_in[:5]
+            except (ValueError, TypeError):
+                return None
+    try:
+        ini, fi = float(ini), float(fi)
+        bpm, num, den = float(bpm), int(num), int(den)
+    except (TypeError, ValueError):
+        return None
+    if (abs(ini) > 1e-6 or fi <= 1e-9 or bpm <= 0 or num <= 0 or den <= 0
+            or abs(fi - float(t0)) > 1e-3):
+        return None
+    return fi, bpm, num, den
+
+
 def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
                   downbeats=None, t0=None, t1=None, tolerancia_ms=40.0,
                   tolerancia_bpm=1.0, min_compassos=2, max_compassos=None,
                   min_cobertura=0.95, permet_ultim_fraccionari=False,
                   pickup_meter=None, tail_meter=None,
-                  meter_regions=None):
+                  meter_regions=None, lead_in=None):
     """Mapa de tempo amb el classificador **v2** (`tempo.classifica_i_segmenta`).
 
     És la versió per a l'app de la funció pura: retorna tuples
@@ -476,7 +508,13 @@ def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
     else:
         raw = [(float(a), float(b), float(bpm), int(num), int(den))
                for (a, b, bpm) in r["trams"]]
-    if raw and raw[0][0] > 1e-6:
+    lead = _normalitza_lead_in(lead_in, t0)
+    if lead is not None and raw and raw[0][0] > 1e-6:
+        lfi, lbpm, lnum, lden = lead
+        avisos.append(
+            f"v2: lead-in 0–{lfi:.3f}s amb el BPM i compàs de l'usuari")
+        raw.insert(0, (0.0, lfi, lbpm, lnum, lden))
+    elif raw and raw[0][0] > 1e-6:
         avisos.append(
             f"v2: pickup 0–{raw[0][0]:.3f}s amb el primer BPM")
         if pickup_meter:

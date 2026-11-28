@@ -140,6 +140,29 @@ class TestMapaTempoV2(unittest.TestCase):
                          [(4, 4), (6, 8)])
         self.assertAlmostEqual(trams[0][1], 16.0, places=6)
 
+    def test_lead_in_de_l_usuari_es_preserva(self):
+        t0 = 0.278639
+        beats = []
+        t = t0
+        for _ in range(8):
+            for _ in range(4):
+                beats.append(round(t, 9))
+                t += 0.5
+        beats.append(round(t, 9))
+        trams, avisos = pipeline.mapa_tempo_v2(
+            beats, t, num=4, den=4, beat_unit="negra",
+            downbeats=[], t0=t0, t1=t,
+            meter_regions=[(t0, t, 4, 4, "negra", "")],
+            lead_in=(0.0, t0, 107.666192, 1, 8),
+            permet_ultim_fraccionari=True)
+        self.assertEqual((trams[0][3], trams[0][4]), (1, 8))
+        self.assertAlmostEqual(trams[0][1], t0, places=6)
+        self.assertAlmostEqual(trams[0][2], 107.666192, places=3)
+        self.assertEqual(trams[1][3:], (4, 4))
+        self.assertAlmostEqual(trams[1][0], t0, places=6)
+        self.assertTrue(any("lead-in" in a for a in avisos))
+        self.assertFalse(any("pickup" in a for a in avisos))
+
     def test_unitat_incompatible_amb_el_compas_d_usuari(self):
         beats, durada, regs = _genera_meter([
             (120, 8, 4, 4), (120, 8, 6, 8)])

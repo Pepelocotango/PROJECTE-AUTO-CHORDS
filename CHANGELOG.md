@@ -34,6 +34,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   s'usen per generar les línies de compàs i per dividir els clips (Foo:
   4/4→7/4→4/4→7/4→4/4; Tina: 2/4). L'app no infereix cap `x/x`; si una unitat
   no dividix tots els compassos, el candidat es descarta amb avís.
+- El tall al primer beat amb Snap QM cau al **recalc normal** si el costat
+  esquerre no té beats: el lead-in pot quedar en `1/8`, `1/4`, etc. amb `N`
+  enter, sense tocar la WAV ni el BPM/compàs del cos.
+- La v2 **preserva el lead-in** ja calculat (`0–inici_analisi`) i comença el
+  cos a `inici_analisi`; no el torna a inventar amb el BPM del cos. Si el
+  lead-in encara no està tallat, el crea automàticament amb el recalc normal.
 - `pipeline.mapa_tempo_v2` permet l'últim tram fraccionari i el pickup/cua;
   també s'ha corregit este permís al mapa fix/encaix.
 - Tests: `tests/test_tempo_v2_pipeline.py` i casos de GUI/fil; la resta de

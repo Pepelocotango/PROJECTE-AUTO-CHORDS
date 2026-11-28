@@ -267,15 +267,26 @@ class MarcadorsMixin:
                 trams, float(t), durada, beats,
                 self.referencia_tempo_a(t), factor)
             if costats is None:
+                out = self._tall_recalc_normal(t, trams, durada)
+                if out is not None:
+                    self._cancel·la_tall_qm()
+                    self.log("tall QM: sense combinació; recalc normal")
+                    return out
                 self._cancel·la_tall_qm()
                 self.avis_editor(
                     "Tall QM: no hi ha cap combinació exacta per a este punt.")
                 return None
             return self._tria_opcions_tall_qm(trams, idx, costats)
-        # Sense QM (o sense beats QM): recalcula sempre els dos costats amb la
-        # referència del clip (com feia el «+» de v0.9.1). Així no queda una
-        # solució fraccionària ni s'accepta una partició pitjor només perquè
-        # ja era quasi sencera.
+        return self._tall_recalc_normal(t, trams, durada)
+
+    def _tall_recalc_normal(self, t, trams, durada):
+        """Tall sense QM: recalcula els dos costats amb la referència actual.
+
+        És el camí que ja fa servir l'app quan no hi ha Snap Beats QM. També
+        és el fallback quan el tall cau exactament al primer beat i el costat
+        esquerre no té cap beat QM: el recalc pot triar un compàs menut
+        (1/8, 1/4…) que cuadre el lead-in sense tocar la WAV.
+        """
         try:
             out = tempo_map.parteix_tram_marcador(
                 trams, float(t), durada, recalculca=True,
@@ -283,9 +294,13 @@ class MarcadorsMixin:
                 ref_base=None,
                 beat_factor=self.beat_factor(),
                 permet_ultim_fraccionari=True)
-        except ValueError:
+        except ValueError as e:
+            self.log(f"tall normal: {e}")
             return None
-        return out if len(out) != len(trams) else None
+        if len(out) == len(trams):
+            return None
+        self.log("tall normal: recalcul dels dos costats")
+        return out
 
     def _tria_opcions_tall_qm(self, trams, idx, costats):
         """Filtra, pregunta si cal i retorna el mapa amb els clips triats."""

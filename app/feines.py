@@ -90,7 +90,7 @@ class FilTempoTrams(QThread):
                  idx=None, es_ultim=False, bpm_hint=None, mode="fixa",
                  tolerancia_ms=25.0, min_compassos=2, max_compassos=24,
                  rang_marcadors=None, pickup_meter=None, tail_meter=None,
-                 meter_regions=None):
+                 meter_regions=None, lead_in=None):
         super().__init__(parent)
         self._wav = wav
         self._durada = float(durada)
@@ -122,6 +122,7 @@ class FilTempoTrams(QThread):
         self._meter_regions = tempo.normalitza_regions_compas(
             meter_regions, self._durada, num=self._num, den=self._den,
             beat_unit=self._beat_unit) if meter_regions else []
+        self._lead_in = tuple(lead_in) if lead_in else None
         self._cancelat = False
 
     def cancel_la(self):
@@ -244,7 +245,8 @@ class FilTempoTrams(QThread):
             pickup_meter=self._pickup_meter,
             tail_meter=self._tail_meter,
             permet_ultim_fraccionari=True,
-            meter_regions=self._meter_regions)
+            meter_regions=self._meter_regions,
+            lead_in=self._lead_in)
         rr = tempo.classifica_i_segmenta(
             bts, downbeats=cuts, num=self._num, den=self._den,
             beat_unit=unit, t0=t0, t1=t1,
@@ -324,7 +326,8 @@ class FilTempoTrams(QThread):
                "abast": self._abast, "rang": self._rang, "idx": self._idx,
                "motor": self._motor, "sensibilitat": self._sens,
                "beat_unit": self._beat_unit,
-               "meter_regions": list(self._meter_regions)}
+               "meter_regions": list(self._meter_regions),
+               "lead_in": self._lead_in}
         if self._cancelat:
             self.cancelat.emit()
             return
@@ -378,7 +381,8 @@ class FilTempoTrams(QThread):
                             pickup_meter=self._pickup_meter,
                             tail_meter=self._tail_meter,
                             permet_ultim_fraccionari=True,
-                            meter_regions=self._meter_regions)
+                            meter_regions=self._meter_regions,
+                            lead_in=self._lead_in)
                 elif self._rang is not None:
                     ini, fi = float(self._rang[0]), float(self._rang[1])
                     bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]

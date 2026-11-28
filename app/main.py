@@ -1338,11 +1338,39 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             else:
                 beat_unit = bpm_unit_mod.unitat_per_defecte(num, den)
         meter_regions = None
+        lead_in = None
+        body_trams = trams_tempo
+        if abast == "tot" and mode == "v2" and rang_marcadors:
+            t0_lead = float(rang_marcadors[0])
+            if (len(trams_tempo) > 1
+                    and abs(float(trams_tempo[0][0])) <= 1e-6
+                    and abs(float(trams_tempo[0][1]) - t0_lead) <= 1e-3):
+                first = trams_tempo[0]
+                lead_in = (0.0, t0_lead, float(first[2]), int(first[3]),
+                           int(first[4]), vr.unitat_de_tram(first),
+                           getattr(first, "agrupacio", "") or "")
+                body_trams = trams_tempo[1:]
+            elif t0_lead > 1e-6 and trams_tempo:
+                try:
+                    parts = tempo_map.parteix_tram_marcador(
+                        trams_tempo, t0_lead, durada, recalculca=True,
+                        permissiu=True, permet_ultim_fraccionari=True)
+                except ValueError:
+                    parts = []
+                if len(parts) > len(trams_tempo):
+                    first = parts[0]
+                    if (abs(float(first[0])) <= 1e-6
+                            and abs(float(first[1]) - t0_lead) <= 1e-3):
+                        lead_in = (
+                            0.0, t0_lead, float(first[2]), int(first[3]),
+                            int(first[4]), vr.unitat_de_tram(first),
+                            getattr(first, "agrupacio", "") or "")
+                        body_trams = parts[1:]
         if abast == "tot" and mode == "v2":
             raw_regions = [
                 (float(t[0]), float(t[1]), int(t[3]), int(t[4]),
                  vr.unitat_de_tram(t), getattr(t, "agrupacio", "") or "")
-                for t in trams_tempo]
+                for t in body_trams]
             meter_regions = tempo_mod.normalitza_regions_compas(
                 raw_regions, durada, num, den, beat_unit)
         self._atura_si_sona("detecció de tempo per trams")
@@ -1373,7 +1401,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
             max_compassos=int(max_c), rang_marcadors=rang_marcadors,
             pickup_meter=pickup_meter, tail_meter=tail_meter,
-            meter_regions=meter_regions)
+            meter_regions=meter_regions, lead_in=lead_in)
         fil.feta.connect(self._tempo_trams_fet)
         fil.missatge.connect(self._progres_trams_missatge)
         fil.cancelat.connect(self._tempo_trams_cancelat)
@@ -1464,13 +1492,21 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         else:
             nous = trams
             regs = (res or {}).get("meter_regions") or []
-            if regs and trams:
+            lead = (res or {}).get("lead_in")
+            if (regs or lead) and trams:
                 def _regio_de(t):
+                    if (lead and float(t[0]) <= 1e-6
+                            and abs(float(t[1]) - float(lead[1])) <= 1e-3):
+                        return (lead[0], lead[1], lead[3], lead[4],
+                                lead[5], lead[6])
                     for reg in regs:
                         if (float(reg[0]) - 1e-6 <= float(t[0])
                                 < float(reg[1]) - 1e-6):
                             return reg
-                    return regs[-1]
+                    if regs:
+                        return regs[-1]
+                    return (float(t[0]), float(t[1]), int(t[3]),
+                            int(t[4]), "", "")
                 nous = []
                 for t in trams:
                     reg = _regio_de(t)
