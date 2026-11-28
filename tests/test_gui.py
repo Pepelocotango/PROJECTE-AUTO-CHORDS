@@ -6282,7 +6282,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
     def test_camps_actius_segons_mode(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
         modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
-        self.assertEqual(modes, ["adaptatiu", "fixa", "encaix"])
+        self.assertEqual(modes, ["adaptatiu", "fixa", "encaix", "v2"])
         # Per defecte: encaix → cada/fusió actius; deriva/mín/màx no.
         self.assertEqual(d.mode(), "encaix")
         for w in (d.sp_cada, d.sp_tol):
@@ -6314,6 +6314,14 @@ class TestDialegTempoPerTrams(unittest.TestCase):
             self.assertTrue(w.isEnabled())
         for w in (d.sp_eps, d.sp_min, d.sp_max):
             self.assertFalse(w.isEnabled())
+        # Classificador v2 → deriva/mín/màx; cada/fusió no.
+        d.cb_mode.setCurrentIndex(d.cb_mode.findData("v2"))
+        self.assertEqual(d.mode(), "v2")
+        for w in (d.sp_eps, d.sp_min, d.sp_max):
+            self.assertTrue(w.isEnabled())
+        for w in (d.sp_cada, d.sp_tol):
+            self.assertFalse(w.isEnabled())
+        self.assertIn("Classificador v2", d.lb_mode_ajuda.text())
         # Rang de fusió ampliat: 0–1,000 %.
         d.sp_tol.setValue(1000)
         self.assertAlmostEqual(d.valors()[1], 0.01, places=9)
@@ -6355,7 +6363,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
-        self.assertEqual(motors, ["qm", "qm_beats", "nostre"])
+        self.assertEqual(motors, ["qm", "qm_beats", "nostre", "auto"])
         # Per defecte multi-tram, QM (beats + compassos); el calibratge
         # 2026-11-27 el tria per a 2+ trams.
         self.assertEqual(d.motor(), "qm")
@@ -6632,6 +6640,171 @@ class TestTempoPerTramsGui(unittest.TestCase):
             w._fil_trams = None
             if fil is not None:
                 fil.wait(500)
+
+    def test_v2_usa_el_rang_dels_marcadors(self):
+        w = self.w
+        vr = w.visor_ref
+        vr.marcadors = [2.0, 6.0]
+        vr.marcador_tipus = {2.0: "inici_analisi", 6.0: "final_analisi"}
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.005)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "qm_beats"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "v2"
+
+            def tolerancia_ms(self):
+                return 60.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                vist.update(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals), \
+                patch.object(dialegs, "DialegTempoPerTrams", _DlgFals), \
+                patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            self.assertEqual(vist.get("rang_marcadors"), (2.0, 6.0))
+            self.assertEqual(vist.get("mode"), "v2")
+            self.assertAlmostEqual(vist.get("tolerancia_ms"), 60.0)
+            self.assertEqual(vist.get("max_compassos"), 32)
+            self.assertTrue(vist.get("es_ultim"))
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
+    def test_fil_v2_usa_mapa_tempo_v2_i_marcadors(self):
+        from app import feines
+        vist = {}
+        cridat = {}
+
+        class _Det:
+            def __init__(self):
+                self._d = {"beats": [2.0, 2.5, 3.0, 3.5],
+                           "downbeats": [2.0, 4.0], "bpm": 120.0}
+
+            def get(self, k, default=None):
+                return self._d.get(k, default)
+
+        def _mapa_v2(beats, durada, **kw):
+            cridat["beats"] = list(beats)
+            cridat["durada"] = durada
+            cridat["kw"] = dict(kw)
+            return ([(0.0, 2.0, 120.0, 4, 4),
+                     (2.0, 10.0, 120.0, 4, 4),
+                     (10.0, 20.0, 120.0, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 62, 0.005, motor="qm_beats",
+            mode="v2", rang_marcadors=(2.0, 10.0),
+            tolerancia_ms=60.0, min_compassos=2, max_compassos=32)
+        with patch.object(feines.beats_mod, "detecta", return_value=_Det()), \
+                patch.object(feines.pipeline, "mapa_tempo_v2",
+                             side_effect=_mapa_v2):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(cridat["beats"], [2.0, 2.5, 3.0, 3.5])
+            self.assertEqual(cridat["kw"].get("t0"), 2.0)
+            self.assertEqual(cridat["kw"].get("t1"), 10.0)
+            self.assertAlmostEqual(cridat["kw"].get("tolerancia_ms"), 60.0)
+            self.assertEqual(len(vist.get("trams", [])), 3)
+            self.assertEqual(vist.get("bpm_base"), 120.0)
+        finally:
+            fil.wait(500)
+
+    def test_fil_v2_auto_tria_la_millor_unitat(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def __init__(self):
+                self._d = {"beats": [2.0, 2.75, 3.5, 4.25],
+                           "downbeats": [2.0, 4.25], "bpm": 152.5}
+
+            def get(self, k, default=None):
+                return self._d.get(k, default)
+
+        def _detecta(wav, **kw):
+            cridats.append((kw.get("motor"), kw.get("beat_unit")))
+            return _Det()
+
+        def _classifica(beats, **kw):
+            unit = kw.get("beat_unit")
+            if unit == "negra_punt":
+                return {"estat": "VARIABLE", "k_tempo": 2,
+                        "trams": [(2.0, 10.0, 151.5)],
+                        "diagnostic": {"e_p95_s": 0.05,
+                                       "cobertura": 0.96},
+                        "motiu": ""}
+            return {"estat": "ESTABLE", "k_tempo": 1,
+                    "trams": [(2.0, 10.0, 152.5)],
+                    "diagnostic": {"e_p95_s": 0.02,
+                                   "cobertura": 1.0},
+                    "motiu": ""}
+
+        def _mapa(beats, durada, **kw):
+            unit = kw.get("beat_unit")
+            bpm = 151.5 if unit == "negra_punt" else 152.5
+            return ([(0.0, 2.0, bpm, 6, 8),
+                     (2.0, 10.0, bpm, 6, 8),
+                     (10.0, 20.0, bpm, 6, 8)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 6, 8, 62, 0.005, motor="auto",
+            beat_unit="negra_punt", mode="v2", rang_marcadors=(2.0, 10.0),
+            bpm_hint=152.5, tolerancia_ms=60.0,
+            min_compassos=2, max_compassos=32)
+        with patch.object(feines.beats_mod, "detecta",
+                          side_effect=_detecta), \
+                patch.object(feines.tempo, "classifica_i_segmenta",
+                             side_effect=_classifica), \
+                patch.object(feines.pipeline, "mapa_tempo_v2",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(len(cridats), 6)
+            self.assertEqual(vist.get("motor"), "qm")
+            self.assertEqual(vist.get("beat_unit"), "negra")
+            self.assertEqual(len(vist.get("trams", [])), 3)
+            self.assertEqual(vist.get("bpm_base"), 152.5)
+        finally:
+            fil.wait(500)
 
     def test_llanca_el_fil_amb_motor_i_mode_adaptatiu(self):
         w = self.w

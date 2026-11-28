@@ -56,13 +56,16 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_motor.addItem("Queen Mary (beats + compassos)", "qm")
         self.cb_motor.addItem("Queen Mary (només beats)", "qm_beats")
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
+        self.cb_motor.addItem("Auto (prova motors/unitats; v2)", "auto")
         self.cb_motor.setCurrentIndex(
             self.cb_motor.findData("nostre" if un_sol_tram else "qm"))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
             "«Beats + compassos» (per defecte en 2+ trams) ancora les "
             "fronteres als downbeats de QM; «només beats» és més ràpid; "
-            "«nostre» (per defecte en un sol tram) és el motor intern.")
+            "«nostre» (per defecte en un sol tram) és el motor intern. "
+            "«Auto» només s'usa amb el mode v2: prova QM/nostre i les "
+            "unitats que encaixen, i tria el millor p95/cobertura.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSlider(Qt.Horizontal)
@@ -80,13 +83,16 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_mode.addItem("Adaptativa (segons la deriva)", "adaptatiu")
         self.cb_mode.addItem("Graella fixa (cada N compassos)", "fixa")
         self.cb_mode.addItem("Encaixa a beats (minimax)", "encaix")
+        self.cb_mode.addItem("Classificador v2 (mínim trams)", "v2")
         self.cb_mode.setCurrentIndex(
             self.cb_mode.findData("fixa" if un_sol_tram else "encaix"))
         self.cb_mode.setToolTip(
             "Adaptativa tria trams de durada variable amb deriva màxima. La "
             "graella fixa mesura un BPM cada N compassos. «Encaixa a beats» "
             "fa la mateixa graella però ajusta el BPM de cada tram per "
-            "minimax als beats detectats (per defecte en 2+ trams).")
+            "minimax als beats detectats. «Classificador v2» prova un sol "
+            "BPM i només parteix si el p95 dels residus ho exigeix; usa els "
+            "marcadors d'inici/final i 40–60 ms.")
         form.addRow("Mode:", self.cb_mode)
 
         self.sp_eps = QSlider(Qt.Horizontal)
@@ -223,17 +229,26 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
     def _actualitza(self):
         """Activa només els paràmetres que usa el mode triat."""
-        adapt = self.mode() == "adaptatiu"
-        self.fila_eps.setEnabled(adapt)
-        self.fila_min.setEnabled(adapt)
-        self.fila_max.setEnabled(adapt)
-        self.fila_cada.setEnabled(not adapt)
-        self.fila_tol.setEnabled(not adapt)
+        mode = self.mode()
+        adapt = mode == "adaptatiu"
+        v2 = mode == "v2"
+        self.fila_eps.setEnabled(adapt or v2)
+        self.fila_min.setEnabled(adapt or v2)
+        self.fila_max.setEnabled(adapt or v2)
+        self.fila_cada.setEnabled(not adapt and not v2)
+        self.fila_tol.setEnabled(not adapt and not v2)
+        if v2 and self.sp_eps.value() == 25:
+            self.sp_eps.setValue(60)
         if adapt:
             self.lb_mode_ajuda.setText(
                 "S'usen: deriva màxima i mínim/màxim de compassos. "
                 "«Nova mesura cada» i «Fusió» no s'apliquen en adaptatiu.")
-        elif self.mode() == "encaix":
+        elif v2:
+            self.lb_mode_ajuda.setText(
+                "Classificador v2: p95 de residus i cobertura; parteix només "
+                "si cal. Usa inici/final d'anàlisi. 40–60 ms; «Nova mesura» "
+                "i «Fusió» no s'apliquen.")
+        elif mode == "encaix":
             self.lb_mode_ajuda.setText(
                 "S'usen: «Nova mesura cada» i «Fusió»; el BPM de cada tram "
                 "s'ajusta per minimax als beats. Deriva/mín/màx no s'apliquen.")
@@ -273,7 +288,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         return self.cb_abast.currentData() or "tot"
 
     def motor(self):
-        """`"qm"` (beats + compassos), `"qm_beats"` o `"nostre"`."""
+        """`"qm"`, `"qm_beats"`, `"nostre"` o `"auto"` (només mode v2)."""
         return self.cb_motor.currentData() or "qm"
 
     def sensibilitat(self):
@@ -281,7 +296,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         return float(self.sp_sens.value())
 
     def mode(self):
-        """`"adaptatiu"`, `"fixa"` o `"encaix"`."""
+        """`"adaptatiu"`, `"fixa"`, `"encaix"` o `"v2"`."""
         return self.cb_mode.currentData() or "adaptatiu"
 
     def tolerancia_ms(self):

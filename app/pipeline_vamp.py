@@ -349,8 +349,7 @@ def detecta_tempo_per_trams(wav_path, log, durada, num=4, den=4,
         for aviso in avisos_n:
             log(f"mapa: {aviso}")
         try:
-            trams = tempo_map.valida_i_normalitza_compassos(
-                trams, durada)
+            trams = tempo_map.valida_i_normalitza_compassos(trams, durada)
         except ValueError as e:  # noqa: BLE001
             log(f"mapa: el resultat no complix el contracte ({e})")
             return [], base
@@ -403,6 +402,70 @@ def mapa_tempo_de_beats(beats, durada, num=4, den=4, cada_compassos=4,
         trams, estricte=False,
         permet_ultim_fraccionari=bool(permet_ultim_fraccionari))
     return trams, list(avisos)
+
+
+def mapa_tempo_v2(beats, durada, num=4, den=4, beat_unit=None,
+                  downbeats=None, t0=None, t1=None, tolerancia_ms=40.0,
+                  tolerancia_bpm=1.0, min_compassos=2, max_compassos=None,
+                  min_cobertura=0.95, permet_ultim_fraccionari=False):
+    """Mapa de tempo amb el classificador **v2** (`tempo.classifica_i_segmenta`).
+
+    És la versió per a l'app de la funció pura: retorna tuples
+    `(ini, fi, bpm, num, den)` que cobreixen `[0, durada]`. El rang
+    `t0`–`t1` és el dels marcadors d'anàlisi; el que hi ha abans és un pickup
+    amb el primer BPM i el que hi ha després és una cua amb l'últim BPM.
+    Els límits de compàs es validen amb `tempo_map` com la resta de mapes.
+
+    No toca la GUI ni desa res. Retorna `(trams, avisos)`.
+    """
+    durada = float(durada or 0.0)
+    beats = [float(t) for t in (beats or ())]
+    dbs = [float(t) for t in (downbeats or ())]
+    if t0 is None:
+        t0 = 0.0
+    if t1 is None:
+        t1 = durada
+    try:
+        t0 = max(0.0, min(float(t0), durada))
+        t1 = max(0.0, min(float(t1), durada))
+    except (TypeError, ValueError):
+        t0, t1 = 0.0, durada
+    if t1 <= t0:
+        return [], ["v2: el rang dels marcadors és buit"]
+    r = tempo.classifica_i_segmenta(
+        beats, downbeats=dbs, num=int(num), den=int(den),
+        beat_unit=beat_unit, t0=t0, t1=t1,
+        tolerancia_ms=float(tolerancia_ms),
+        tolerancia_bpm=float(tolerancia_bpm),
+        min_compassos=int(min_compassos),
+        max_compassos=(None if max_compassos is None
+                       else int(max_compassos)),
+        min_cobertura=float(min_cobertura))
+    avisos = []
+    if r.get("estat") not in ("ESTABLE", "VARIABLE") or not r.get("trams"):
+        mot = r.get("motiu") or r.get("estat") or "sense mapa"
+        return [], [f"v2: {mot}"]
+    raw = [(float(a), float(b), float(bpm), int(num), int(den))
+           for (a, b, bpm) in r["trams"]]
+    if raw and raw[0][0] > 1e-6:
+        avisos.append(
+            f"v2: pickup 0–{raw[0][0]:.3f}s amb el primer BPM")
+        raw.insert(0, (0.0, raw[0][0], raw[0][2], int(num), int(den)))
+    if raw and durada - raw[-1][1] > 1e-6:
+        avisos.append(
+            f"v2: cua {raw[-1][1]:.3f}–{durada:.3f}s amb l'últim BPM")
+        raw.append((raw[-1][1], durada, raw[-1][2], int(num), int(den)))
+    try:
+        trams, _ns, avisos_n = tempo_map.ajusta_compassos_sencers(
+            raw, estricte=False,
+            permet_ultim_fraccionari=bool(permet_ultim_fraccionari))
+        avisos.extend(f"mapa: {a}" for a in avisos_n)
+        trams = tempo_map.valida_i_normalitza_compassos(
+            trams, durada,
+            permet_ultim_fraccionari=bool(permet_ultim_fraccionari))
+    except (ValueError, TypeError) as e:  # noqa: BLE001
+        return [], [f"v2: el mapa no complix el contracte ({e})"]
+    return trams, avisos
 
 
 def _bpm_consens(wav_path, log, bpm_min, bpm_max, preferit):

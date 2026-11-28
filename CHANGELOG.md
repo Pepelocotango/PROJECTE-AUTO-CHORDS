@@ -13,6 +13,23 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 - `Auto` no canvia: continua clicant la unitat de pols del tram i accentuant
   compàs i inicis de grup.
 
+### Afegit — Classificador v2 a «Detecta el tempo per trams» (2026-11-27)
+- Nou mode **«Classificador v2 (mínim trams)»**: usa el p95 dels residus i
+  la cobertura en lloc del màxim, prova K=1 sense topall, fusiona trams amb
+  BPM quasi igual i tracta els extrems parcials com a pickup/cua. Per defecte
+  posa 60 ms en seleccionar-lo.
+- Si hi ha `inici_analisi`/`final_analisi`, el mode v2 analitza només eixe
+  rang i crea el pickup/cua amb el primer/últim BPM. `pipeline.mapa_tempo_v2`
+  fa la conversió al mapa de l'app i valida compassos.
+- Motor **Auto** només per al mode v2: prova QM (amb compassos), QM
+  (només beats) i el motor intern, amb la unitat triada, la del compàs i
+  `negra`; tria la combinació vàlida amb el p95/cobertura millor i el BPM més
+  a prop del tram principal. Cada intent surt al log/progrés.
+- `pipeline.mapa_tempo_v2` permet l'últim tram fraccionari i el pickup/cua;
+  també s'ha corregit este permís al mapa fix/encaix.
+- Tests: `tests/test_tempo_v2_pipeline.py` i casos de GUI/fil; la resta de
+  modes queden intactes.
+
 ### Afegit — Botons directes per als marcadors d'anàlisi (2026-11-27)
 - A la barra **Treball**, dos botons d'icona (`arrow-left-to-line` /
   `arrow-right-to-line`) posen el marcador únic `inici_analisi` /

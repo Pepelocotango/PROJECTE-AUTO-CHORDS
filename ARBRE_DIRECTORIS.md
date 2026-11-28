@@ -269,7 +269,7 @@ PROJECTE AUTO CHORDS/
 │   ├── qm-vamp-plugins.cat 🟢
 │   ├── qm-vamp-plugins.n3  🟢
 │   └── qm-vamp-plugins.so  🟢
-├── tests/                         🟢  # Suite unittest offscreen (28 fitxers)
+├── tests/                         🟢  # Suite unittest offscreen (29 fitxers)
 │   ├── _qt_neteja.py               🟢  # Neteja ORDENADA dels objectes Qt entre tests.
 │   ├── _temporals.py               🟢  # Higiene dels tests: cap temporal no s'ha de quedar pel disc.
 │   ├── test_ancoratges.py          🟢  # Suite de test — Marcadors humans i velocitat de reproducció.
@@ -297,6 +297,7 @@ PROJECTE AUTO CHORDS/
 │   ├── test_tempo_midi.py          🟢  # Exportació del mapa de tempo/compàs a MIDI (pista de conductor).
 │   ├── test_tempo_recalc.py        🟢  # Tests del motor pur de recalcul del mapa de temps (F0).
 │   ├── test_tempo_trams.py         🟢  # Motor de tempo per trams (app/tempo.py): candidats, beats i mapa.
+│   ├── test_tempo_v2_pipeline.py   🟢  # Tests del pont `pipeline.mapa_tempo_v2` (v2 pura → mapa de l'app).
 │   └── test_timeline_contracte.py  🟢  # Contracte de superfície de `app.timeline` (refactor F0).
 ├── .gitignore                     🟢  # Què no es versiona
 ├── AGENTS.md                      🟢  # Guia del projecte i contracte d'abast

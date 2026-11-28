@@ -1299,6 +1299,9 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         motor = getattr(dlg, "motor", lambda: "qm")()
         sens = getattr(dlg, "sensibilitat", lambda: 50.0)()
         mode = getattr(dlg, "mode", lambda: "fixa")()
+        if motor == "auto" and mode != "v2":
+            motor = "qm"
+            self.registra("Auto només s'usa amb el mode v2; uso QM.")
         tol_ms = getattr(dlg, "tolerancia_ms", lambda: 25.0)()
         min_c = getattr(dlg, "min_compassos", lambda: 2)()
         max_c = getattr(dlg, "max_compassos", lambda: 24)()
@@ -1309,6 +1312,9 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         # de referència); en un clip només si és l'últim del mapa.
         es_ultim = True if abast == "tot" else bool(
             idx == len(vr.tempo_trams or []) - 1)
+        rang_marcadors = None
+        if mode == "v2" and abast == "tot" and hasattr(vr, "rang_analisi"):
+            rang_marcadors = vr.rang_analisi()
         if abast == "clip":
             num, den = int(tr[3]), int(tr[4])
             bpm_hint = float(tr[2])
@@ -1332,6 +1338,10 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         if mode == "adaptatiu":
             grid_txt = (f"adaptatiu · deriva ≤ {float(tol_ms):.0f} ms · "
                         f"{int(min_c)}–{int(max_c)} compassos")
+        elif mode == "v2":
+            grid_txt = (f"classificador v2 · {float(tol_ms):.0f} ms · "
+                        f"{int(min_c)}–{int(max_c)} compassos · "
+                        f"rang {'marcadors' if rang_marcadors else 'complet'}")
         elif mode == "encaix":
             grid_txt = f"encaixa a beats (minimax) · cada {cada} compassos"
         else:
@@ -1348,7 +1358,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             sensibilitat=float(sens), abast=abast, rang=rang, idx=idx,
             es_ultim=es_ultim, bpm_hint=bpm_hint, mode=mode,
             tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
-            max_compassos=int(max_c))
+            max_compassos=int(max_c), rang_marcadors=rang_marcadors)
         fil.feta.connect(self._tempo_trams_fet)
         fil.missatge.connect(self._progres_trams_missatge)
         fil.cancelat.connect(self._tempo_trams_cancelat)
