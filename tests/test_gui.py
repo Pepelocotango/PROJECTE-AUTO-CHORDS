@@ -6928,6 +6928,10 @@ class TestTempoPerTramsGui(unittest.TestCase):
             def get(self, k, default=None):
                 return self._d.get(k, default)
 
+        def _detecta_rang(wav, ini, fi, **kw):
+            cridat["rang"] = (ini, fi)
+            return _Det()
+
         def _mapa_v2(beats, durada, **kw):
             cridat["beats"] = list(beats)
             cridat["durada"] = durada
@@ -6940,12 +6944,14 @@ class TestTempoPerTramsGui(unittest.TestCase):
             self.wav, 20.0, 4, 4, 62, 0.005, motor="qm_beats",
             mode="v2", rang_marcadors=(2.0, 10.0),
             tolerancia_ms=60.0, min_compassos=2, max_compassos=32)
-        with patch.object(feines.beats_mod, "detecta", return_value=_Det()), \
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          side_effect=_detecta_rang), \
                 patch.object(feines.pipeline, "mapa_tempo_v2",
                              side_effect=_mapa_v2):
             fil.feta.connect(lambda r: vist.update(r))
             fil.run()
         try:
+            self.assertEqual(cridat["rang"], (2.0, 10.0))
             self.assertEqual(cridat["beats"], [2.0, 2.5, 3.0, 3.5])
             self.assertEqual(cridat["kw"].get("t0"), 2.0)
             self.assertEqual(cridat["kw"].get("t1"), 10.0)
@@ -6968,7 +6974,7 @@ class TestTempoPerTramsGui(unittest.TestCase):
             def get(self, k, default=None):
                 return self._d.get(k, default)
 
-        def _detecta(wav, **kw):
+        def _detecta(wav, ini, fi, **kw):
             cridats.append((kw.get("motor"), kw.get("beat_unit")))
             return _Det()
 
@@ -6998,7 +7004,7 @@ class TestTempoPerTramsGui(unittest.TestCase):
             beat_unit="negra_punt", mode="v2", rang_marcadors=(2.0, 10.0),
             bpm_hint=152.5, tolerancia_ms=60.0,
             min_compassos=2, max_compassos=32)
-        with patch.object(feines.beats_mod, "detecta",
+        with patch.object(feines.beats_mod, "detecta_rang",
                           side_effect=_detecta), \
                 patch.object(feines.tempo, "classifica_i_segmenta",
                              side_effect=_classifica), \
@@ -7028,7 +7034,7 @@ class TestTempoPerTramsGui(unittest.TestCase):
             def get(self, k, default=None):
                 return self._d.get(k, default)
 
-        def _detecta(wav, **kw):
+        def _detecta(wav, ini, fi, **kw):
             cridats.append((kw.get("motor"), kw.get("beat_unit")))
             return _Det()
 
@@ -7055,7 +7061,7 @@ class TestTempoPerTramsGui(unittest.TestCase):
             min_compassos=2, max_compassos=32)
         with patch.object(feines.FilTempoTrams, "_units_auto",
                           return_value=["negra", "semicorxera"]), \
-                patch.object(feines.beats_mod, "detecta",
+                patch.object(feines.beats_mod, "detecta_rang",
                              side_effect=_detecta), \
                 patch.object(feines.tempo, "classifica_i_segmenta",
                              side_effect=_classifica), \

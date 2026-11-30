@@ -163,6 +163,11 @@ class FilTempoTrams(QThread):
         if self._rang is not None:
             ini, fi = float(self._rang[0]), float(self._rang[1])
             return beats_mod.detecta_rang(self._wav, ini, fi, **kw)
+        if self._rang_marcadors is not None:
+            ini, fi = self._rang_marcadors
+            self.log(f"beats: detectant només dins dels marcadors "
+                     f"({ini:.3f}–{fi:.3f}s)")
+            return beats_mod.detecta_rang(self._wav, ini, fi, **kw)
         return beats_mod.detecta(self._wav, **kw)
 
     def _detecta_beats(self):

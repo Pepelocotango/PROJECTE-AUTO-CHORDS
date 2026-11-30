@@ -50,9 +50,8 @@ PROJECTE AUTO CHORDS/
 │       ├── build-windows.yml  🟢  # Windows x64: ZIP portable
 │       ├── qualitat.yml       🟢  # Fuzzer i proves sintètiques (no bloquejant)
 │       └── release.yml        🟢  # Release idempotent amb els últims artefactes verds
-├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (2 fitxers)
-│   ├── Mapa de temps conceptes i regla de decisió.md 🟢
-│   └── PROPOSTA_MAPA_TEMPS_ROBUST.md      🟢
+├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (1 fitxer)
+│   └── FLUX_MAPA_TEMPO_I_GRAELLA_BEATS.md 🟢
 ├── app/                           🟢  # Codi de l'aplicació (PyQt5) (81 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.
 │   ├── acord_audio.py            🟢  # Àudio per ESCOLTAR un tipus d'acord — piano elèctric sintetitzat (numpy pur).
