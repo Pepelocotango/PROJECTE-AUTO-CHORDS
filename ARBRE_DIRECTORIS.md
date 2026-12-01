@@ -52,7 +52,7 @@ PROJECTE AUTO CHORDS/
 │       └── release.yml        🟢  # Release idempotent amb els últims artefactes verds
 ├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (1 fitxer)
 │   └── FLUX_MAPA_TEMPO_I_GRAELLA_BEATS.md 🟢
-├── app/                           🟢  # Codi de l'aplicació (PyQt5) (81 fitxers)
+├── app/                           🟢  # Codi de l'aplicació (PyQt5) (82 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.
 │   ├── acord_audio.py            🟢  # Àudio per ESCOLTAR un tipus d'acord — piano elèctric sintetitzat (numpy pur).
 │   ├── analisi_ui.py             🟢  # Accions d'anàlisi de la finestra (F3).
@@ -66,7 +66,7 @@ PROJECTE AUTO CHORDS/
 │   ├── dialeg_analitza_bpm.py    🟢  # Diàleg d'anàlisi de BPM/beats.
 │   ├── dialeg_canvi_unitat.py    🟢  # Canvi explícit d'unitat de pols (clip).
 │   ├── dialeg_dreceres.py        🟢  # —
-│   ├── dialeg_guia_rapida.py     🟢  # Guia ràpida d'«Anàlisi guiat» — informació i accions assistides.
+│   ├── dialeg_guia_rapida.py     🟢  # Assistent interactiu per construir el mapa de tempo.
 │   ├── dialeg_opcions.py         🟢  # Diàleg d'opcions d'autodetecció (BPM/acords/estructura).
 │   ├── dialeg_quadratura.py      🟢  # Diàleg per quadrar els extrems de la còpia WAV a compassos sencers.
 │   ├── dialeg_quantitza.py       🟢  # Diàleg de quantització a la graella.
@@ -126,6 +126,7 @@ PROJECTE AUTO CHORDS/
 │   ├── timeline_layers.py        🟢  # timeline_layers.py — Capes de fons de l'editor de timeline (DAW).
 │   ├── vamp_params.py            🟢  # Llegeix els paràmetres ajustables dels plugins Vamp (descriptors .n3).
 │   ├── visor.py                  🟢  # visor DAW: ona, llistes, edició, reproducció i loop
+│   ├── visor_beats.py            🟢  # Graella de beats editable (capa de treball).
 │   ├── visor_editor.py           🟢  # Franja Editor del visor (F4).
 │   ├── visor_io.py               🟢  # Lectura de WAV i CSV del visor (F4).
 │   ├── visor_llistes.py          🟢  # Poblament i handlers de les llistes del visor (F4).
@@ -268,7 +269,7 @@ PROJECTE AUTO CHORDS/
 │   ├── qm-vamp-plugins.cat 🟢
 │   ├── qm-vamp-plugins.n3  🟢
 │   └── qm-vamp-plugins.so  🟢
-├── tests/                         🟢  # Suite unittest offscreen (29 fitxers)
+├── tests/                         🟢  # Suite unittest offscreen (30 fitxers)
 │   ├── _qt_neteja.py               🟢  # Neteja ORDENADA dels objectes Qt entre tests.
 │   ├── _temporals.py               🟢  # Higiene dels tests: cap temporal no s'ha de quedar pel disc.
 │   ├── test_ancoratges.py          🟢  # Suite de test — Marcadors humans i velocitat de reproducció.
@@ -276,6 +277,7 @@ PROJECTE AUTO CHORDS/
 │   ├── test_audio_edit.py          🟢  # Regressions de les edicions bàsiques d'àudio.
 │   ├── test_avalua_tempo.py        🟢  # Proves sintètiques per a l'avaluador de tempo.
 │   ├── test_beats.py               🟢  # Tests del motor de beats i de la sensibilitat.
+│   ├── test_beats_edit.py          🟢  # Edició de la graella de beats: ripple, alta, baixa i undo.
 │   ├── test_camp_text.py           🟢  # Tests — Camps de text que mostren l'inici del contingut.
 │   ├── test_despatx_edicio.py      🟢  # Despatx ÚNIC d'edició (regla d'or #11) — contracte de superfícies.
 │   ├── test_dialeg_tall_qm.py      🟢  # Diàleg conjunt de talls QM.

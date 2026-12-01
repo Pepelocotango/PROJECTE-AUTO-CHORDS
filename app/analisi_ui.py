@@ -19,6 +19,17 @@ from .feines import Feina
 class AnalisiMixin:
     """Anàlisi, beats i revisió del snap."""
 
+    def _confirma_substituir_beats(self, vr, titol):
+        """Demana confirmació si la graella vigent té edicions manuals."""
+        if not getattr(vr, "_beats_manual", False):
+            return True
+        resp = QMessageBox.question(
+            self, titol,
+            "La graella de beats té correccions manuals.\n\n"
+            "Vols tornar a detectar l'àudio i substituir-les?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        return resp == QMessageBox.Yes
+
     def _obre_progres(self, titol, maxim=100):
         """Finestra de progrés visible mentre l'anàlisi treballa."""
         self._tanca_progres()
@@ -358,12 +369,15 @@ class AnalisiMixin:
             if onsets is None:
                 # Compatibilitat amb projectes desats abans de separar capes.
                 onsets = info.get("onsets") or []
-            visor.set_snap_beats(beats, downbeats)
+            visor.set_snap_beats(
+                beats, downbeats, manual=bool(info.get("manual", False)),
+                beat_unit=info.get("beat_unit"))
             visor.set_onsets(onsets)
         except Exception as e:  # noqa: BLE001
             self.registra(f"beats/onsets: no s'han pogut restaurar ({e})")
 
-    def _posa_beats_analisi(self, vr, beats, downbeats):
+    def _posa_beats_analisi(self, vr, beats, downbeats, beat_unit=None,
+                            manual=False):
         """Posa els beats detectats al visor i consolida la base d'undo.
 
         `qm_beats` forma part de l'estat d'undo (`visor.py:984`). Sense cridar
@@ -374,7 +388,8 @@ class AnalisiMixin:
         if vr is None:
             return
         vr.timeline.set_beats(beats, downbeats)
-        vr.set_snap_beats(beats, downbeats)
+        vr.set_snap_beats(beats, downbeats, manual=manual,
+                          beat_unit=beat_unit)
         if hasattr(vr, "_undo_touch_base"):
             vr._undo_touch_base()
 
@@ -388,10 +403,13 @@ class AnalisiMixin:
         info["beats"] = beats
         info["downbeats"] = downbeats
         vr = getattr(self, "visor_ref", None)
+        if vr is not None:
+            info["manual"] = bool(getattr(vr, "_beats_manual", False))
         self._beats_actuals = info
         if self.projecte is not None:
             dades = dict(self.projecte.dades.get("analisi_beats") or {})
-            dades.update(beats=beats, downbeats=downbeats)
+            dades.update(beats=beats, downbeats=downbeats,
+                         manual=bool(info.get("manual", False)))
             self.projecte.dades["analisi_beats"] = dades
             if vr is not None and hasattr(vr, "qm_onsets"):
                 od = dict(self.projecte.dades.get("analisi_onsets") or {})
@@ -424,6 +442,8 @@ class AnalisiMixin:
         fi = float(getattr(tr, "fi", tr[1]))
         if fi <= ini + 1e-6:
             self.avisa("Beats del clip", "El tram seleccionat és buit.")
+            return
+        if not self._confirma_substituir_beats(vr, "Beats del clip"):
             return
         cfg = dict(self.opcions.get("beats") or {})
         sens = float(cfg.get("sensibilitat", 50))
@@ -476,7 +496,9 @@ class AnalisiMixin:
         vells_d = list(getattr(vr, "qm_downbeats", None) or ())
         beats = self._fusiona_beats_rang(vells_b, locals_b, ini, fi)
         downbeats = self._fusiona_beats_rang(vells_d, locals_d, ini, fi)
-        self._posa_beats_analisi(vr, beats, downbeats)
+        self._posa_beats_analisi(vr, beats, downbeats,
+                                 beat_unit=res.get("beat_unit"),
+                                 manual=False)
         info = dict(self._beats_actuals or {})
         info.update({
             "motor": "qm",
@@ -526,6 +548,8 @@ class AnalisiMixin:
                 titol,
                 "Marca un loop A–B de com a mínim 1 s (regle o botons A/B) "
                 "abans d'analitzar.")
+            return
+        if not self._confirma_substituir_beats(vr, titol):
             return
         ini, fi = float(rang[0]), float(rang[1])
         bpb = int(self._transport_bpb())
@@ -607,7 +631,9 @@ class AnalisiMixin:
         vells_d = list(getattr(vr, "qm_downbeats", None) or ())
         beats = self._fusiona_beats_rang(vells_b, locals_b, ini, fi)
         downbeats = self._fusiona_beats_rang(vells_d, locals_d, ini, fi)
-        self._posa_beats_analisi(vr, beats, downbeats)
+        self._posa_beats_analisi(vr, beats, downbeats,
+                                 beat_unit=res.get("beat_unit"),
+                                 manual=False)
         info = dict(self._beats_actuals or {})
         info.update({
             "motor": res.get("motor"),
@@ -730,6 +756,9 @@ class AnalisiMixin:
             self.avisa("Analitza beats, downbeats i BPM", "Primer tria una WAV.")
             return
         vr = getattr(self, "visor_ref", None)
+        if vr is not None and not self._confirma_substituir_beats(
+                vr, "Analitza beats, downbeats i BPM"):
+            return
         bpb = self._transport_bpb()
         den = self._transport_beat_type()
         beat_unit = bpm_unit.unitat_per_defecte(bpb, den)
@@ -784,7 +813,8 @@ class AnalisiMixin:
         downbeats = list(res.get("downbeats") or ())
         vr = getattr(self, "visor_ref", None)
         if vr is not None:
-            self._posa_beats_analisi(vr, beats, downbeats)
+            self._posa_beats_analisi(vr, beats, downbeats,
+                                     beat_unit=res.get("beat_unit"))
         self.opcions["beats"] = dict(cfg)
         dialegs.desa_opcions(self.opcions)
         self._marca_dirty()

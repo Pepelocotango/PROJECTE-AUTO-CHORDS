@@ -56,6 +56,7 @@ from .visor_llistes import LlistesMixin  # noqa: E402
 from .visor_editor import EditorMixin  # noqa: E402
 from .visor_tempo import TempoMixin  # noqa: E402
 from .visor_marcadors import MarcadorsMixin  # noqa: E402
+from .visor_beats import BeatsMixin  # noqa: E402
 from .visor_transport import TransportMixin  # noqa: E402
 
 VISOR_STYLESHEET = theme.visor_stylesheet()
@@ -73,7 +74,7 @@ MAX_OPERACIONS_DESFER = 10
 
 
 class Visor(QMainWindow, LlistesMixin, EditorMixin,
-            TempoMixin, MarcadorsMixin, TransportMixin):
+            TempoMixin, MarcadorsMixin, BeatsMixin, TransportMixin):
     # Els `except Exception` d'aquesta classe protegeixen accions de l'usuari:
     # sempre registren l'error i/o mostren un diàleg, mai l'amaguen.
     # avisa la barra de fora (icona play/pause) quan canvia l'estat de so
@@ -190,6 +191,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.qm_beats = []
         self.qm_downbeats = []
         self.qm_onsets = []
+        self._beats_manual = False
+        self._beats_unit = self.beat_unit
+        self._beat_edit = False
         # Avís de factor 1,5×/2/3 silenciat per a este tram en esta sessió.
         # Mode de snap que decidix quina graella valida els clips: amb
         # «qm_beats» mana QM; en qualsevol altre mode mana BPM/compàs.
@@ -258,6 +262,11 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.timeline.tempoEditRequested.connect(self._on_tempo_edit)
         self.timeline.tempoChangeMoved.connect(self._on_tempo_mogut)
         self.timeline.tempoMenuRequested.connect(self._on_tempo_menu)
+        self.timeline.beatMoved.connect(self._on_beat_mogut)
+        self.timeline.beatDeleteRequested.connect(self.elimina_beat)
+        self.timeline.beatAddRequested.connect(self.afegeix_beat)
+        self.timeline.beatContextMenuRequested.connect(
+            self._on_beat_context_menu)
         self.timeline.loopContextMenuRequested.connect(
             self._on_loop_context_menu)
         self.timeline.loopDoubleClicked.connect(self.selecciona_bloc_del_loop)
@@ -798,13 +807,32 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             return list(getattr(self, "qm_beats", None) or ()) or None
         return None
 
-    def set_snap_beats(self, beats=None, downbeats=None):
-        """Beats de QM per al snap manual i per al contracte de clips."""
+    def set_snap_beats(self, beats=None, downbeats=None, manual=None,
+                       beat_unit=None):
+        """Beats de QM per al snap manual i per al contracte de clips.
+
+        `manual=True` marca la graella com editada per l'usuari; una detecció
+        posterior la substituirà només si el cridador ho demana explícitament.
+        `beat_unit` és la unitat amb què es va detectar la graella; sense ella
+        els Temps 1 no es poden comptar bé en compassos com 6/8.
+        """
+        if beats is None:
+            beats = list(getattr(self, "qm_beats", None) or ())
         self.qm_beats = [float(b) for b in (beats or ())]
         if downbeats is not None:
             self.qm_downbeats = [float(b) for b in (downbeats or ())]
+        elif not self.qm_beats:
+            # No deixar downbeats vells si la graella s'ha buidat.
+            self.qm_downbeats = []
+        if beat_unit:
+            self._beats_unit = bpm_unit_mod.normalitza(beat_unit)
+        if manual is not None:
+            self._beats_manual = bool(manual)
+        elif not self.qm_beats:
+            self._beats_manual = False
         if hasattr(self, "timeline"):
-            self.timeline.set_snap_beats(beats)
+            self.timeline.set_beats(self.qm_beats, self.qm_downbeats)
+            self.timeline.set_snap_beats(self.qm_beats)
 
     def set_onsets(self, onsets=None):
         """Onsets detectats: capa independent dels beats."""
@@ -1122,6 +1150,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             "qm_beats": list(getattr(self, "qm_beats", []) or []),
             "qm_downbeats": list(getattr(self, "qm_downbeats", []) or []),
             "qm_onsets": list(getattr(self, "qm_onsets", []) or []),
+            "beats_manual": bool(getattr(self, "_beats_manual", False)),
+            "beats_unit": getattr(self, "_beats_unit", self.beat_unit),
         }
 
     def _estat_complet(self):
@@ -1142,6 +1172,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             self.qm_beats = list(temps.get("qm_beats") or [])
             self.qm_downbeats = list(temps.get("qm_downbeats") or [])
             self.qm_onsets = list(temps.get("qm_onsets") or [])
+            self._beats_manual = bool(temps.get("beats_manual", False))
+            self._beats_unit = temps.get("beats_unit", self.beat_unit)
             if hasattr(self, "timeline"):
                 self.timeline.set_beats(self.qm_beats, self.qm_downbeats)
                 self.timeline.set_onsets(self.qm_onsets)
@@ -2555,7 +2587,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         operacio, kw = desti
         return self.executa_edicio(operacio, kind, idx, **kw)
 
-    def _afegeix_tall(self, t):
+    def _afegeix_tall(self, t, commit=True):
         """Obre una frontera nova al mapa de tempo (l'«afegeix» de ③).
 
         El tall es fa al punt indicat; els dos clips resultants han de complir
@@ -2585,9 +2617,11 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             self.avis_editor(
                 "Afegeix tempo: el tall no pot quedar amb compassos sencers")
             return False
-        self._undo_marca()
+        if commit:
+            self._undo_marca()
         ok = bool(self.aplica_tempo_trams(nous))
-        self._undo_commit()
+        if commit:
+            self._undo_commit()
         if ok:
             self._reprén_tall_qm()
         else:

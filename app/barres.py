@@ -218,13 +218,25 @@ class BarresMixin:
             return
         mode = self.cb_graella.currentData() or ""
         if mode == "qm_beats":
-            info = getattr(self, "_beats_actuals", None)
-            if not info:
-                info = (getattr(getattr(self, "projecte", None), "dades", {})
-                        .get("analisi_beats"))
-            beats = (info or {}).get("beats") if isinstance(info, dict) else []
-            vr.set_snap_beats(beats or [])
+            # La font VIVA és el visor. `_beats_actuals`/el projecte només són
+            # fallback: si es fa servir una còpia vella es podria trepitjar una
+            # edició manual recent.
+            beats = list(getattr(vr, "qm_beats", None) or ())
+            downs = list(getattr(vr, "qm_downbeats", None) or ())
+            unit = getattr(vr, "_beats_unit", None)
             if not beats:
+                info = getattr(self, "_beats_actuals", None)
+                if not info:
+                    info = (getattr(getattr(self, "projecte", None), "dades", {})
+                            .get("analisi_beats"))
+                beats = ((info or {}).get("beats")
+                         if isinstance(info, dict) else []) or []
+                downs = ((info or {}).get("downbeats")
+                         if isinstance(info, dict) else []) or []
+                unit = (info or {}).get("beat_unit")
+            if beats:
+                vr.set_snap_beats(beats, downs or [], beat_unit=unit)
+            else:
                 self.registra("Snap QM: no hi ha beats detectats.")
         elif mode == "marcadors" and not getattr(vr, "marcadors", None):
             self.registra("Snap Marcadors: no hi ha marcadors.")

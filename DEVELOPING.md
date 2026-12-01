@@ -257,7 +257,7 @@ Vegeu **`LLICENCIES_TERCERS.md`**.
 | `dialeg_analitza_bpm.py` | Diàleg d'anàlisi de BPM/beats. |
 | `dialeg_canvi_unitat.py` | Canvi explícit d'unitat de pols (clip). |
 | `dialeg_dreceres.py` | — |
-| `dialeg_guia_rapida.py` | Guia ràpida d'«Anàlisi guiat» — informació i accions assistides. |
+| `dialeg_guia_rapida.py` | Assistent interactiu per construir el mapa de tempo. |
 | `dialeg_opcions.py` | Diàleg d'opcions d'autodetecció (BPM/acords/estructura). |
 | `dialeg_quadratura.py` | Diàleg per quadrar els extrems de la còpia WAV a compassos sencers. |
 | `dialeg_quantitza.py` | Diàleg de quantització a la graella. |
@@ -317,6 +317,7 @@ Vegeu **`LLICENCIES_TERCERS.md`**.
 | `timeline_layers.py` | timeline_layers.py — Capes de fons de l'editor de timeline (DAW). |
 | `vamp_params.py` | Llegeix els paràmetres ajustables dels plugins Vamp (descriptors .n3). |
 | `visor.py` | visor DAW: ona, llistes, edició, reproducció i loop |
+| `visor_beats.py` | Graella de beats editable (capa de treball). |
 | `visor_editor.py` | Franja Editor del visor (F4). |
 | `visor_io.py` | Lectura de WAV i CSV del visor (F4). |
 | `visor_llistes.py` | Poblament i handlers de les llistes del visor (F4). |

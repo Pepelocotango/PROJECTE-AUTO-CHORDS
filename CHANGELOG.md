@@ -5,6 +5,36 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Afegit — Graella de beats editable per construir el mapa (2026-12-01)
+- Nova eina **Edita beats** a la barra **Treball**: activa la selecció i el
+  drag de beats sobre l'ona. Arrossegar un beat mou **tota la cua** el mateix
+  delta, conservant les distàncies entre els beats de la dreta (`C'–D' = C–D`,
+  `D'–E' = D–E`); només canvia l'interval anterior al beat seleccionat.
+- Menú contextual del beat: moure'l, afegir-ne un, eliminar-lo, canviar el
+  compàs `x/x` en eixe beat o obrir només una frontera de compàs.
+- Els **Temps 1** es calculen de manera determinista des d'`inici_analisi` i
+  els canvis de compàs de l'usuari; els downbeats de QM no són la veritat.
+- Les edicions de beats tenen desfer/refer i es guarden com a graella manual;
+  una detecció posterior (F7, Beats del clip o A–B) demana confirmació abans
+  de substituir eixa graella.
+- El constructor del mapa (**Detecta el tempo per trams**) rep la graella de
+  beats vigent i **no torna a detectar àudio** damunt de les correccions de
+  l'usuari. Si no hi ha graella, continua detectant dins dels marcadors.
+- `N` fraccionari només a l'últim o únic tram; la resta continua exigint `N`
+  enter.
+- Selector de vista de **tres graelles**: `hh:mm:ss`, `Beats` i `BPM·compàs`.
+  El mode **Beats** activa la graella editable i el snap a beats.
+- Abans d'aplicar una proposta de mapa, el timeline i la pista de BPM/compàs
+  es pinten temporalment amb el mapa proposat (previsualització visual) i es
+  mostra un resum (trams, BPM, rang); cancel·lar restaura la vista i deixa el
+  model intacte.
+- La unitat de pols de la graella editada es conserva en construir el mapa;
+  el canvi de compàs des del beat és una sola operació de desfer.
+- La **Guia ràpida** passa a ser un **assistent modeless de 6 passos**:
+  àudio/referències → graella de beats → inici/final → correcció de beats i
+  compàs → proposta de mapa → revisió/desar/exportar. Els botons deleguen en
+  les accions existents i es pot treballar al timeline sense tancar-lo.
+
 ### Canviat — Metrònom: «Temps» clica tots els temps del denominador (2026-11-27)
 - El patró **Temps** ara clica sempre el denominador (`4/den`) de cada tram,
   independentment de la unitat de pols: `6/8` → 6 corxeres, `3/8` → 3,

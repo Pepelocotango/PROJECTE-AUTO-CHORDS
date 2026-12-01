@@ -273,12 +273,20 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self.b_mode_lliure.setToolTip(
             "Treballar amb temps real (hh:mm:ss, sense compassos): per a "
             "material lliure o rubato, on la graella musical no encaixa.")
+        self.b_mode_beats = QPushButton("Beats")
+        self.b_mode_beats.setCheckable(True)
+        self.b_mode_beats.setToolTip(
+            "Graella de beats: mostra i edita els polsos detectats per a "
+            "situar inici/final, canvis de compàs i corregir desfasaments.")
         grp_mode = QButtonGroup(self)
         grp_mode.setExclusive(True)
         grp_mode.addButton(self.b_mode_bpm)
         grp_mode.addButton(self.b_mode_lliure)
+        grp_mode.addButton(self.b_mode_beats)
         self.b_mode_bpm.clicked.connect(lambda: self._canvia_mode_temps(True))
         self.b_mode_lliure.clicked.connect(lambda: self._canvia_mode_temps(False))
+        self.b_mode_beats.clicked.connect(
+            lambda: self._canvia_mode_graella("beats"))
 
         # Estat INTERN del transport (BPM/compàs de referència del tram 0).
         # No es munta a cap barra: l'edició visible es fa a la franja Editor
@@ -427,6 +435,15 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self.b_analitza_onsets_loop.clicked.connect(
             self._analitza_onsets_loop)
         self.b_analitza_onsets_loop.setEnabled(False)  # fins que hi haja WAV
+        self.b_edita_beats = QPushButton("Edita beats")
+        self.b_edita_beats.setObjectName("secundari")
+        self.b_edita_beats.setCheckable(True)
+        self.b_edita_beats.setToolTip(
+            "Eina d'edició de la graella de beats: arrossega un beat per moure "
+            "tota la cua; botó dret per afegir/eliminar o obrir un canvi de "
+            "compàs.")
+        self.b_edita_beats.clicked.connect(self._toggle_edita_beats)
+        self.b_edita_beats.setEnabled(False)  # fins que hi haja WAV
 
         # 1a BARRA: en ORDRE DE FLUX de treball →
         #   1) Obre  ·  2) opcions de temps  ·  3) Analitza i Exporta (al final)
@@ -441,6 +458,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         barra.addSeparator()
         barra.addWidget(self.b_mode_bpm)
         barra.addWidget(self.b_mode_lliure)
+        barra.addWidget(self.b_mode_beats)
         # Accions d'anàlisi/exportació a la mateixa fila: abans tenien una
         # fila pròpia amb molt d'espai buit.
         barra.addSeparator()
@@ -449,6 +467,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         barra.addWidget(self.b_analitza_beats_clip)
         barra.addWidget(self.b_analitza_beats_loop)
         barra.addWidget(self.b_analitza_onsets_loop)
+        barra.addWidget(self.b_edita_beats)
         self.b_desfer = QPushButton()
         self.b_desfer.setObjectName("secundari")
         self.b_desfer.setIcon(icones.ico("undo-2", 16))
@@ -936,9 +955,23 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             vr.set_bloquejos_tempo(**self._bloquejos_tempo)
 
     def _obre_guia_rapida(self):
-        """Guia de benvinguda (només informació, sense tocar el model)."""
+        """Obre l'assistent modeless de mapa de tempo.
+
+        És modeless perquè l'usuari puga moure el cursor, marcar inici/final
+        i arrossegar beats mentre l'assistent continua obert.
+        """
+        dlg = getattr(self, "_dlg_guia", None)
+        if dlg is not None:
+            try:
+                dlg.raise_()
+                dlg.activateWindow()
+                return
+            except RuntimeError:
+                self._dlg_guia = None
         dlg = dialeg_guia_rapida.DialegGuiaRapida(self)
-        dlg.exec_()
+        self._dlg_guia = dlg
+        dlg.show()
+        dlg.raise_()
 
     # --- estació d'audició (guiat v2) --------------------------------------
 
@@ -1366,6 +1399,24 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                             int(first[4]), vr.unitat_de_tram(first),
                             getattr(first, "agrupacio", "") or "")
                         body_trams = parts[1:]
+        prefix_trams = []
+        if abast == "tot" and mode == "v2" and rang_marcadors:
+            t0_lead = float(rang_marcadors[0])
+            if t0_lead > 1e-6:
+                try:
+                    parts = tempo_map.parteix_tram_marcador(
+                        trams_tempo, t0_lead, durada, recalculca=True,
+                        permissiu=True, permet_ultim_fraccionari=True)
+                except ValueError:
+                    parts = []
+                if parts:
+                    prefix_trams = [
+                        p for p in parts
+                        if float(p[1]) <= t0_lead + 1e-3]
+                    if (not prefix_trams
+                            or abs(float(prefix_trams[-1][1]) - t0_lead)
+                            > 1e-3):
+                        prefix_trams = []
         if abast == "tot" and mode == "v2":
             raw_regions = [
                 (float(t[0]), float(t[1]), int(t[3]), int(t[4]),
@@ -1391,6 +1442,12 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                       f"{grid_txt}, motor {motor} · "
                       f"sensibilitat {float(sens):.0f}/100, pols "
                       f"{beat_unit})…")
+        # La graella de beats vigent (detectada i, si cal, editada) és la
+        # font del mapa. Si no n'hi ha, el fil detectarà l'àudio com sempre.
+        beats_vigents = [float(t) for t in
+                         (getattr(vr, "qm_beats", None) or ())]
+        down_vigents = [float(t) for t in
+                        (getattr(vr, "qm_downbeats", None) or ())]
         fil = FilTempoTrams(
             wav, durada, num, den, cada, tol, bpm_min=b.get("min"),
             bpm_max=b.get("max"),
@@ -1401,7 +1458,11 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             tolerancia_ms=float(tol_ms), min_compassos=int(min_c),
             max_compassos=int(max_c), rang_marcadors=rang_marcadors,
             pickup_meter=pickup_meter, tail_meter=tail_meter,
-            meter_regions=meter_regions, lead_in=lead_in)
+            meter_regions=meter_regions, lead_in=lead_in,
+            beats=beats_vigents or None,
+            downbeats=down_vigents or None, preview=True,
+            beats_unit=getattr(vr, "_beats_unit", None),
+            prefix_trams=prefix_trams)
         fil.feta.connect(self._tempo_trams_fet)
         fil.missatge.connect(self._progres_trams_missatge)
         fil.cancelat.connect(self._tempo_trams_cancelat)
@@ -1449,6 +1510,66 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             self._fil_trams = None
         fil.deleteLater()
 
+    def _confirma_previsio_tempo(self, trams, base, abast, visualitza=True,
+                                  prefix=None, t0=None):
+        """Previsualitza la proposta al timeline i demana confirmació.
+
+        La graella i la pista de BPM/compàs es pinten temporalment amb el mapa
+        proposat, sense tocar el model ni els CSV. En tancar el diàleg es
+        restaura la vista real; si l'usuari accepta, després s'aplica el mapa.
+        """
+        from PyQt5.QtWidgets import QMessageBox
+        if not trams:
+            return True
+        vis_trams = list(trams)
+        if prefix and t0 is not None:
+            vis_trams = (list(prefix)
+                         + [t for t in trams
+                            if float(t[0]) >= float(t0) - 1e-6])
+        vr = getattr(self, "visor_ref", None)
+        previsualitzat = False
+        try:
+            if vr is not None and visualitza:
+                from app import tempo_map as tempo_map_mod
+                mapa = tempo_map_mod.TempoMap(vis_trams)
+                primer = vis_trams[0]
+                try:
+                    unit = vr.unitat_objectiu()
+                except (AttributeError, TypeError, ValueError):
+                    unit = getattr(vr, "beat_unit", "negra")
+                previsualitzat = True
+                vr.timeline.set_tempo_mode(
+                    True, float(primer[2]), int(primer[3]),
+                    int(primer[4]), mapa=mapa, bpm_unit=unit,
+                    tempo_trams=list(trams))
+        except Exception as e:  # noqa: BLE001
+            self.registra(f"previsualització de tempo: {e}")
+        bpms = [float(t[2]) for t in vis_trams]
+        n = len(vis_trams)
+        primer = float(vis_trams[0][0])
+        ultim = float(vis_trams[-1][1])
+        text = (
+            f"Proposta de mapa de tempo ({abast}):\n\n"
+            f"· {n} tram(s)\n"
+            f"· BPM {min(bpms):.2f}–{max(bpms):.2f}"
+            + (f" (base {float(base):.2f})" if base is not None else "")
+            + f"\n· rang {primer:.3f}–{ultim:.3f} s\n\n"
+            + ("La graella del darrere és la proposta (encara no desada).\n"
+               if visualitza else "")
+            + "Si acceptes, es desarà el mapa i es podrà desfer amb Ctrl+Z.")
+        resp = QMessageBox.Cancel
+        try:
+            resp = QMessageBox.question(
+                self, "Proposta de mapa de tempo", text,
+                QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+        finally:
+            if previsualitzat:
+                try:
+                    vr._actualitza_temps()
+                except (AttributeError, RuntimeError):
+                    pass
+        return resp == QMessageBox.Yes
+
     def _tempo_trams_fet(self, res):
         """Arriba el mapa de tempo per trams.
 
@@ -1459,12 +1580,21 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         vr = getattr(self, "visor_ref", None)
         trams = (res or {}).get("trams") or []
         base = (res or {}).get("bpm_base")
+        abast = (res or {}).get("abast") or "tot"
+        if (res or {}).get("preview") and trams:
+            if not self._confirma_previsio_tempo(
+                    trams, base,
+                    "clip seleccionat" if abast == "clip" else "tota la cançó",
+                    visualitza=(abast == "tot"),
+                    prefix=(res or {}).get("prefix_trams"),
+                    t0=(res or {}).get("t0")):
+                self.registra("proposta de mapa de tempo cancel·lada")
+                return
         if vr is None or not trams:
             self.avisa_info("Tempo per trams",
                             "No s'ha pogut construir el mapa de tempo "
                             "(potser l'àudio no té pols clar).")
             return
-        abast = (res or {}).get("abast") or "tot"
         beats = [float(t) for t in ((res or {}).get("beats") or ())]
         downbeats = [float(t) for t in ((res or {}).get("downbeats") or ())]
         rang = (res or {}).get("rang")
@@ -1490,43 +1620,58 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                 list(getattr(vr, "qm_downbeats", None) or ()),
                 downbeats, ini, fi)
         else:
-            nous = trams
             regs = (res or {}).get("meter_regions") or []
             lead = (res or {}).get("lead_in")
-            if (regs or lead) and trams:
-                def _regio_de(t):
-                    if (lead and float(t[0]) <= 1e-6
-                            and abs(float(t[1]) - float(lead[1])) <= 1e-3):
-                        return (lead[0], lead[1], lead[3], lead[4],
-                                lead[5], lead[6])
-                    for reg in regs:
-                        if (float(reg[0]) - 1e-6 <= float(t[0])
-                                < float(reg[1]) - 1e-6):
-                            return reg
-                    if regs:
-                        return regs[-1]
-                    return (float(t[0]), float(t[1]), int(t[3]),
-                            int(t[4]), "", "")
-                nous = []
-                for t in trams:
+            prefix = list((res or {}).get("prefix_trams") or ())
+            t0_pref = (res or {}).get("t0")
+            if t0_pref is None and prefix:
+                t0_pref = float(prefix[-1][1])
+            def _regio_de(t):
+                if (lead and float(t[0]) <= 1e-6
+                        and abs(float(t[1]) - float(lead[1])) <= 1e-3):
+                    return (lead[0], lead[1], lead[3], lead[4],
+                            lead[5], lead[6])
+                for reg in regs:
+                    if (float(reg[0]) - 1e-6 <= float(t[0])
+                            < float(reg[1]) - 1e-6):
+                        return reg
+                if regs:
+                    return regs[-1]
+                return (float(t[0]), float(t[1]), int(t[3]),
+                        int(t[4]), "", "")
+            nous = list(prefix)
+            for t in trams:
+                if (prefix and t0_pref is not None
+                        and float(t[0]) < float(t0_pref) - 1e-6):
+                    # El prefix ja ve del mapa vigent i no es reconstrueix.
+                    continue
+                if (regs or lead) and trams:
                     reg = _regio_de(t)
                     nous.append(mapa_tempo.TramMapa(
                         float(t[0]), float(t[1]), float(t[2]), "normal",
                         f"{int(t[3])}/{int(t[4])}", reg[5], None, reg[4]))
+                else:
+                    nous.append(t)
             beats_mostrar = beats
             down_mostrar = downbeats
         beats_abans = list(getattr(vr, "qm_beats", None) or ())
         down_abans = list(getattr(vr, "qm_downbeats", None) or ())
+        manual_abans = bool(getattr(vr, "_beats_manual", False))
+        unit_abans = getattr(vr, "_beats_unit", None)
         mostra = bool(beats_mostrar or down_mostrar)
         vr._undo_marca()
         if mostra:
-            self._posa_beats_analisi(vr, beats_mostrar, down_mostrar)
+            self._posa_beats_analisi(
+                vr, beats_mostrar, down_mostrar,
+                beat_unit=(res or {}).get("beat_unit"), manual=None)
         ok = vr.aplica_tempo_validat(
             nous, "Mapa de tempo per trams", ignora_bloquejos=True)
         if not ok and mostra:
             # Revertim l'overlay perquè el desfer reflectisca «no ha canviat
             # res» (l'operació és atòmica).
-            self._posa_beats_analisi(vr, beats_abans, down_abans)
+            self._posa_beats_analisi(
+                vr, beats_abans, down_abans,
+                beat_unit=unit_abans, manual=manual_abans)
         vr._undo_commit()
         if not ok:
             self.avisa_info("Tempo per trams",
@@ -1553,6 +1698,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                 "beat_unit": (res or {}).get("beat_unit"),
                 "beats": [float(x) for x in beats_mostrar],
                 "downbeats": [float(x) for x in down_mostrar],
+                "manual": bool(getattr(vr, "_beats_manual", False)),
             })
             self._beats_actuals = info
             if self.projecte is not None:

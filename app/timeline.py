@@ -122,6 +122,10 @@ class TimelineView(QGraphicsView):
     audioEditRequested = pyqtSignal(str, int)
     loopChanged = pyqtSignal(float, float)  # nou loop A/B (segons)
     markerMoved = pyqtSignal(float, float)  # (t_vell, t_nou) drag d'un marcador
+    beatMoved = pyqtSignal(int, float, bool)  # (idx, t_nou, ripple)
+    beatDeleteRequested = pyqtSignal(int)
+    beatAddRequested = pyqtSignal(float)
+    beatContextMenuRequested = pyqtSignal(int, QPoint, float)
     playRequested = pyqtSignal()          # espai premut
     escapePressed = pyqtSignal()          # Esc (el resol el visor, per ordre)
     chordTimeMoved = pyqtSignal(int, float)
@@ -162,6 +166,9 @@ class TimelineView(QGraphicsView):
         p = self.mapToScene(pos_vista)
         if p.y() < RULER_H:
             return ("Regle: arrossega per crear un LOOP A/B · clic per saltar-hi")
+        if self._beat_edit and self._beat_idx_at(p) is not None:
+            return ("Beat seleccionat: arrossega per moure la cua · "
+                    "botó dret: menú del beat")
         edge = self._audio_edge_en(p)
         if edge == "start":
             return ("↔ Arrossega l'inici de l'àudio: retalla'l; cap a "
@@ -226,6 +233,11 @@ class TimelineView(QGraphicsView):
         self._snap_on = True       # interruptor de snap
         self._snap_div_nom = ""    # "" = automàtic (zoom); o "corxera"…
         self._snap_qm_beats = []   # beats de QM per al snap «qm_beats»
+        self._beat_beats = []      # graella de beats vigent (edició)
+        self._beat_downbeats = []  # downbeats vigents (per al preview)
+        self._beat_edit = False    # eina d'edició de beats
+        self._beat_sel = -1
+        self._beat_gest = None
         self._snap_marcadors = []  # marcadors humans per al snap «marcadors»
         self._snap_onsets = []     # onsets detectats per al snap «onsets»
         self._follow = False       # seguir el cursor durant el play
@@ -421,7 +433,50 @@ class TimelineView(QGraphicsView):
 
     def set_beats(self, beats=None, downbeats=None):
         """Pinta/actualitza les línies de beats i downbeats detectats."""
-        self._beat_layer.set_beats(beats, downbeats)
+        sel_t = (self._beat_beats[self._beat_sel]
+                 if 0 <= self._beat_sel < len(self._beat_beats) else None)
+        self._beat_beats = sorted(float(t) for t in (beats or ())
+                                  if float(t) >= 0.0)
+        self._beat_downbeats = sorted(float(t) for t in (downbeats or ())
+                                      if float(t) >= 0.0)
+        if sel_t is not None:
+            self._beat_sel = next(
+                (i for i, t in enumerate(self._beat_beats)
+                 if abs(t - sel_t) <= 1e-3), -1)
+        else:
+            self._beat_sel = -1
+        self._beat_layer.set_beats(self._beat_beats, self._beat_downbeats)
+        self._beat_layer.set_selected(
+            self._beat_beats[self._beat_sel]
+            if 0 <= self._beat_sel < len(self._beat_beats) else None)
+
+    def set_beat_edit(self, on):
+        """Activa/desactiva l'eina d'edició de beats."""
+        self._beat_edit = bool(on)
+        if not self._beat_edit:
+            self._beat_sel = -1
+            self._beat_layer.set_selected(None)
+        self.viewport().setCursor(
+            Qt.SizeHorCursor if self._beat_edit else Qt.ArrowCursor)
+        self.update()
+
+    def _beat_idx_at(self, sp):
+        """Índex del beat més pròxim al punt d'escena, si està a prop."""
+        if not self._beat_edit or not self._beat_beats:
+            return None
+        if sp.y() < RULER_H - 2 or sp.y() > RULER_H + WAVEFORM_H + 8:
+            return None
+        t = self._x_to_time(sp.x())
+        idx = min(range(len(self._beat_beats)),
+                  key=lambda i: abs(self._beat_beats[i] - t))
+        tol = max(3.0 / max(self._pps, 1e-9), 0.002)
+        return idx if abs(self._beat_beats[idx] - t) <= tol else None
+
+    def _beat_downbeats_preview(self, old, delta, dbs):
+        if abs(delta) <= 1e-12:
+            return list(dbs or ())
+        return [float(t) + delta if float(t) >= float(old) - 1e-9 else float(t)
+                for t in (dbs or ())]
 
     def set_onsets(self, onsets=None):
         """Pinta/actualitza les línies d'onsets detectats."""
@@ -791,6 +846,8 @@ class TimelineView(QGraphicsView):
             return Qt.SizeHorCursor
         if sp.y() < RULER_H:
             return self._cursor_regle(sp.x())
+        if self._beat_edit and self._beat_idx_at(sp) is not None:
+            return Qt.SizeHorCursor
         return Qt.ArrowCursor
 
     def _marcador_grabat(self, punt):
@@ -1716,6 +1773,23 @@ class TimelineView(QGraphicsView):
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.RightButton:
+            # Si el botó dret cau SOBRE un beat (mode edició) -> menú del beat.
+            sp_beat = self.mapToScene(event.pos())
+            idx_beat = self._beat_idx_at(sp_beat)
+            if idx_beat is not None:
+                self._beat_sel = idx_beat
+                self._beat_layer.set_selected(self._beat_beats[idx_beat])
+                gp = event.globalPos() if hasattr(event, "globalPos") \
+                    else self.mapToGlobal(event.pos())
+                self.beatContextMenuRequested.emit(
+                    idx_beat, gp, self._beat_beats[idx_beat])
+                event.accept()
+                return
+            # Si el botó dret no cau sobre un beat, la selecció de beat deixa
+            # de ser la selecció activa (Del/Insert no han d'actuar-hi).
+            if self._beat_edit:
+                self._beat_sel = -1
+                self._beat_layer.set_selected(None)
             # Si el botó dret cau SOBRE un clip -> menu contextual (i el
             # seleccionem). Si cau al buit -> pan, com sempre.
             it = self.itemAt(event.pos())
@@ -1786,6 +1860,28 @@ class TimelineView(QGraphicsView):
                     self._loop_mode = mode
                     self._loop_a0, self._loop_b0 = self._loop_a, self._loop_b
                     self._loop_t0 = self._loop_x_to_time(sp.x())
+                event.accept()
+                return
+            # Eina d'edició de beats: si el clic cau sobre un beat de l'ona,
+            # comença un drag de cua. Va abans dels clips perquè la graella
+            # de beats és la capa de treball activa.
+            if self._beat_edit:
+                self._beat_sel = -1
+                self._beat_layer.set_selected(None)
+            if self._beat_edit and self._beat_idx_at(sp) is not None:
+                idx_b = self._beat_idx_at(sp)
+                old_b = float(self._beat_beats[idx_b])
+                self._beat_sel = idx_b
+                self._beat_layer.set_selected(old_b)
+                self._beat_gest = {
+                    "idx": idx_b,
+                    "old": old_b,
+                    "cur": old_b,
+                    "dx": float(sp.x() - self._temps_a_x(old_b)),
+                    "beats0": list(self._beat_beats),
+                    "dbs0": list(getattr(self, "_beat_downbeats", [])),
+                }
+                self.viewport().setCursor(Qt.SizeHorCursor)
                 event.accept()
                 return
             # Ctrl+arrossegar = MARC temporal (torna a l'eina anterior en
@@ -1891,6 +1987,32 @@ class TimelineView(QGraphicsView):
         super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
+        if self._beat_gest is not None:
+            gest = self._beat_gest
+            sp = self.mapToScene(event.pos())
+            x = float(sp.x()) - float(gest["dx"])
+            t = max(0.0, min(self._durada, self._x_to_time(x)))
+            idx = int(gest["idx"])
+            beats0 = gest["beats0"]
+            prev = beats0[idx - 1] if idx > 0 else None
+            if prev is not None:
+                t = max(t, float(prev) + 0.005)
+            delta = t - float(gest["old"])
+            if beats0 and beats0[-1] + delta > self._durada:
+                delta = self._durada - beats0[-1]
+                t = float(gest["old"]) + delta
+            if abs(delta) > 1e-12:
+                noves = [float(b) + delta if j >= idx else float(b)
+                         for j, b in enumerate(beats0)]
+            else:
+                noves = [float(b) for b in beats0]
+            dbs = self._beat_downbeats_preview(
+                float(gest["old"]), delta, gest.get("dbs0"))
+            self._beat_layer.set_beats(noves, dbs)
+            self._beat_layer.set_selected(t)
+            gest["cur"] = t
+            event.accept()
+            return
         if self._marcador_gest is not None:
             sp = self.mapToScene(event.pos())
             old = float(self._marcador_gest["old"])
@@ -1954,6 +2076,20 @@ class TimelineView(QGraphicsView):
             m = QApplication.keyboardModifiers()
             if not ((m & Qt.ControlModifier) and (m & Qt.ShiftModifier)):
                 self._restaura_eina_temporal()
+        if event.button() == Qt.LeftButton and self._beat_gest is not None:
+            gest = self._beat_gest
+            self._beat_gest = None
+            old = float(gest["old"])
+            t = float(gest.get("cur", old))
+            self._beat_layer.set_beats(gest["beats0"], gest.get("dbs0"))
+            self._beat_sel = int(gest["idx"])
+            self._beat_layer.set_selected(old)
+            self.viewport().setCursor(Qt.SizeHorCursor)
+            if abs(t - old) > 1e-9:
+                self.beatMoved.emit(
+                    int(gest["idx"]), float(t), True)
+            event.accept()
+            return
         if event.button() == Qt.LeftButton and self._marcador_gest is not None:
             gest = self._marcador_gest
             self._marcador_gest = None
@@ -2236,6 +2372,15 @@ class TimelineView(QGraphicsView):
             self.playRequested.emit()
             event.accept()
             return
+        if self._beat_edit and 0 <= self._beat_sel < len(self._beat_beats):
+            if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+                self.beatDeleteRequested.emit(int(self._beat_sel))
+                event.accept()
+                return
+            if event.key() == Qt.Key_Insert:
+                self.beatAddRequested.emit(float(self._pos_t))
+                event.accept()
+                return
         direccio = 0
         if not (mods & Qt.ControlModifier):
             if self._tecla("timeline.nudge_esq", event,
@@ -2291,6 +2436,12 @@ class TimelineView(QGraphicsView):
         super().keyReleaseEvent(event)
 
     def focusOutEvent(self, event) -> None:
+        if self._beat_gest is not None:
+            gest = self._beat_gest
+            self._beat_gest = None
+            self._beat_layer.set_beats(
+                gest.get("beats0", []), gest.get("dbs0", []))
+            self._beat_layer.set_selected(gest.get("old"))
         self._restaura_eina_temporal()
         super().focusOutEvent(event)
 

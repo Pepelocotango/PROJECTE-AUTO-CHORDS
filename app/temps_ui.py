@@ -127,8 +127,59 @@ class TempsMixin:
         return secs_a_cb(t, self._bpm_val(), self._bpb_val(),
                          self._beat_type_val())
 
+    def _toggle_edita_beats(self, on):
+        """Activa/desactiva l'eina d'edició de la graella de beats."""
+        vr = getattr(self, "visor_ref", None)
+        if vr is not None:
+            vr.set_beat_edit(bool(on))
+            if on and getattr(vr, "qm_beats", None):
+                self.tb_snap.setChecked(True)
+                idx = self.cb_graella.findData("qm_beats")
+                if idx >= 0:
+                    self.cb_graella.setCurrentIndex(idx)
+                self._canvia_snap()
+            if on:
+                if vr is not None and not getattr(vr, "tempo_fix", True):
+                    vr.tempo_fix = True
+                    vr._actualitza_temps()
+                    if hasattr(self, "_params_temps"):
+                        self._params_temps.setVisible(True)
+                if hasattr(self, "b_edita_beats"):
+                    self.b_edita_beats.setChecked(True)
+                if hasattr(self, "b_mode_beats"):
+                    self.b_mode_beats.setChecked(True)
+            elif (hasattr(self, "b_mode_beats")
+                  and self.b_mode_beats.isChecked()
+                  and hasattr(self, "b_mode_bpm")):
+                self.b_mode_bpm.setChecked(True)
+
+    def _canvia_mode_graella(self, mode):
+        """Canvia la vista de graella: Temps, Beats o BPM/compàs."""
+        mode = str(mode or "")
+        if mode == "beats":
+            self._canvia_mode_temps(True)
+            self._toggle_edita_beats(True)
+            if hasattr(self, "b_mode_beats"):
+                self.b_mode_beats.setChecked(True)
+            return
+        self._toggle_edita_beats(False)
+        if mode == "temps":
+            self._canvia_mode_temps(False)
+            if hasattr(self, "b_mode_lliure"):
+                self.b_mode_lliure.setChecked(True)
+        else:
+            self._canvia_mode_temps(True)
+            if hasattr(self, "b_mode_bpm"):
+                self.b_mode_bpm.setChecked(True)
+
     def _canvia_mode_temps(self, bpm_compas):
         """Canvia entre mode BPM·compàs i mode Lliure (hh:mm:ss)."""
+        if (hasattr(self, "b_edita_beats")
+                and self.b_edita_beats.isChecked()):
+            self.b_edita_beats.setChecked(False)
+            vr = getattr(self, "visor_ref", None)
+            if vr is not None:
+                vr.set_beat_edit(False)
         self._params_temps.setVisible(bool(bpm_compas))
         if hasattr(self, "barra_temps"):
             self.barra_temps.setVisible(bool(bpm_compas))

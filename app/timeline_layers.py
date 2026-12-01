@@ -242,6 +242,7 @@ class BeatLayer(QGraphicsItem):
         self._beats = []
         self._downbeats = set()
         self._onsets = set()
+        self._selected = None
         self.setZValue(-5)
         self.setPos(self._x_offset, self._top)
 
@@ -270,6 +271,11 @@ class BeatLayer(QGraphicsItem):
                         if math.isfinite(float(t))}
         self.update()
 
+    def set_selected(self, t=None):
+        """Marca visualment el beat seleccionat (o cap si `t` és None)."""
+        self._selected = None if t is None else round(float(t), 6)
+        self.update()
+
     def clear(self):
         self._beats = []
         self._downbeats = set()
@@ -287,11 +293,15 @@ class BeatLayer(QGraphicsItem):
             if t < self._view_left - 1e-9 or t > self._view_right + 1e-9:
                 continue
             es_down = t in self._downbeats
-            if es_down:
+            es_sel = (self._selected is not None
+                      and abs(t - self._selected) <= 1e-6)
+            if es_sel:
+                color, ample = QColor("#ffffff"), 3
+            elif es_down:
                 color, ample = QColor("#ffd166"), 2
             else:
                 color, ample = QColor("#e6a23c"), 1
-            color.setAlpha(170)
+            color.setAlpha(220 if es_sel else 170)
             p.setPen(QPen(color, ample))
             x = (t - self._view_left) * self._pps
             p.drawLine(QPointF(x, 0), QPointF(x, self._height))

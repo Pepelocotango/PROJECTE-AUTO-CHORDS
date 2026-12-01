@@ -90,7 +90,9 @@ class FilTempoTrams(QThread):
                  idx=None, es_ultim=False, bpm_hint=None, mode="fixa",
                  tolerancia_ms=25.0, min_compassos=2, max_compassos=24,
                  rang_marcadors=None, pickup_meter=None, tail_meter=None,
-                 meter_regions=None, lead_in=None):
+                 meter_regions=None, lead_in=None, beats=None,
+                 downbeats=None, preview=False, beats_unit=None,
+                 prefix_trams=None):
         super().__init__(parent)
         self._wav = wav
         self._durada = float(durada)
@@ -123,6 +125,19 @@ class FilTempoTrams(QThread):
             meter_regions, self._durada, num=self._num, den=self._den,
             beat_unit=self._beat_unit) if meter_regions else []
         self._lead_in = tuple(lead_in) if lead_in else None
+        # Beats editats/vigents: si arriben, el constructor del mapa NO torna
+        # a detectar àudio; treballa sobre la graella que veu l'usuari.
+        self._preview = bool(preview)
+        self._beats_unit = (bpm_unit.normalitza(beats_unit)
+                            if beats_unit else None)
+        self._beats_fixos = (sorted(float(t) for t in beats)
+                             if beats is not None else None)
+        self._prefix_trams = list(prefix_trams or ())
+        if self._beats_fixos is not None and self._beats_unit:
+            # La graella i el mapa han de parlar la mateixa unitat de pols.
+            self._beat_unit = self._beats_unit
+        self._downbeats_fixos = (sorted(float(t) for t in downbeats)
+                                 if downbeats is not None else None)
         self._cancelat = False
 
     def cancel_la(self):
@@ -147,7 +162,19 @@ class FilTempoTrams(QThread):
         return "qm", False
 
     def _detecta_beats_motor(self, motor, unit):
-        """Detecta beats amb un motor/unitat concrets (per a l'auto)."""
+        """Detecta beats amb un motor/unitat concrets (per a l'auto).
+
+        Si el cridador ha passat una graella de beats vigent (detectada i
+        possiblement editada), no es detecta res: es retorna eixa graella tal
+        qual perquè el mapa es construïsca sobre les correccions de l'usuari.
+        """
+        if self._beats_fixos is not None:
+            return {
+                "motor": "manual" if self._motor == "auto" else motor,
+                "beats": list(self._beats_fixos),
+                "downbeats": list(self._downbeats_fixos or ()),
+                "bpm": self._bpm_hint,
+            }
         if motor == "qm_beats":
             motor_real, nomes = "qm", True
         elif motor == "nostre":
@@ -268,8 +295,11 @@ class FilTempoTrams(QThread):
         """Prova motors/unitats i torna la millor combinació v2."""
         best_score = None
         best_res = None
+        unitats = ([self._beats_unit]
+                   if self._beats_fixos is not None and self._beats_unit
+                   else self._units_auto())
         for motor in ("qm", "qm_beats", "nostre"):
-            for unit in self._units_auto():
+            for unit in unitats:
                 if self._cancelat:
                     return None
                 self.log(f"auto: provant {motor}/{unit}…")
@@ -314,7 +344,9 @@ class FilTempoTrams(QThread):
                         "trams": trams, "beats": bts, "downbeats": dbs,
                         "bpm_base": ((rr.get("trams") or [(None, None, None)])[0][2]
                                      if rr.get("trams") else det.get("bpm")),
-                        "motor": motor, "beat_unit": unit, "mode": "v2",
+                        "motor": ("manual" if self._beats_fixos is not None
+                                  else motor),
+                        "beat_unit": unit, "mode": "v2",
                         "sensibilitat": self._sens,
                     }
                 for aviso in avisos:
@@ -332,7 +364,10 @@ class FilTempoTrams(QThread):
                "motor": self._motor, "sensibilitat": self._sens,
                "beat_unit": self._beat_unit,
                "meter_regions": list(self._meter_regions),
-               "lead_in": self._lead_in}
+               "lead_in": self._lead_in, "preview": self._preview,
+               "prefix_trams": list(self._prefix_trams),
+               "t0": (self._rang_marcadors[0]
+                      if self._rang_marcadors else None)}
         if self._cancelat:
             self.cancelat.emit()
             return

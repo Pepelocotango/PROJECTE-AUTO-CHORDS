@@ -2542,6 +2542,17 @@ class EsquemaUiDocTests(unittest.TestCase):
             self.w._obre_guia_rapida()
         self.assertEqual(mod.DialegGuiaRapida.call_count, 1)
 
+    def test_assistent_guia_rapida_es_modeless_i_te_sis_passos(self):
+        from app import dialeg_guia_rapida as mod
+        dlg = mod.DialegGuiaRapida(self.w)
+        try:
+            self.assertFalse(dlg.isModal())
+            self.assertEqual(dlg._pila.count(), len(mod.PASSOS))
+            self.assertEqual(len(mod.PASSOS), 6)
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+
     def test_botons_marcadors_analisi_a_la_barra(self):
         """Dos botons directes per als marcadors d'inici/final d'anàlisi."""
         ini = getattr(self.w, "b_analisi_ini", None)
@@ -7021,6 +7032,50 @@ class TestTempoPerTramsGui(unittest.TestCase):
         finally:
             fil.wait(500)
 
+    def test_fil_v2_accepta_la_graella_de_beats_editada(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def __init__(self):
+                self._d = {"beats": [2.0, 2.5, 3.0, 3.5],
+                           "downbeats": [2.0], "bpm": 120.0}
+
+            def get(self, k, default=None):
+                return self._d.get(k, default)
+
+        def _no_detecta(*a, **kw):
+            cridats.append((a, kw))
+            raise AssertionError("no s'ha de detectar àudio")
+
+        def _mapa(beats, durada, **kw):
+            vist["beats"] = list(beats)
+            return ([(0.0, 2.0, 120.0, 4, 4),
+                     (2.0, 10.0, 120.0, 4, 4),
+                     (10.0, 20.0, 120.0, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 62, 0.005, motor="auto",
+            beat_unit="negra", mode="v2", rang_marcadors=(2.0, 10.0),
+            bpm_hint=120.0, tolerancia_ms=60.0,
+            min_compassos=2, max_compassos=32,
+            beats=[2.0, 2.5, 3.0, 3.5], downbeats=[2.0],
+            beats_unit="negra")
+        with patch.object(feines.beats_mod, "detecta",
+                          side_effect=_no_detecta), \
+                patch.object(feines.beats_mod, "detecta_rang",
+                             side_effect=_no_detecta), \
+                patch.object(feines.pipeline, "mapa_tempo_v2",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(vist.get("beats"), [2.0, 2.5, 3.0, 3.5])
+            self.assertFalse(cridats)
+        finally:
+            fil.wait(500)
+
     def test_fil_v2_auto_prioritza_el_bpm_del_hint(self):
         from app import feines
         vist = {}
@@ -7225,6 +7280,44 @@ class TestTempoPerTramsGui(unittest.TestCase):
             if fil is not None:
                 fil.wait(500)
 
+    def test_mode_beats_activa_i_desactiva_l_edicio(self):
+        w = self.w
+        vr = w.visor_ref
+        w.b_mode_beats.click()
+        self.assertTrue(getattr(vr, "_beat_edit", False))
+        self.assertTrue(w.b_edita_beats.isChecked())
+        w.b_mode_bpm.click()
+        self.assertFalse(getattr(vr, "_beat_edit", False))
+        self.assertFalse(w.b_edita_beats.isChecked())
+
+    def test_preview_cancel_la_no_aplica_el_mapa(self):
+        w = self.w
+        vr = w.visor_ref
+        abans = [tuple(t) for t in vr.tempo_trams]
+        res = {
+            "trams": [(0.0, 20.0, 124.0, 4, 4)],
+            "bpm_base": 124.0, "preview": True,
+            "abast": "tot", "beats": [], "downbeats": [],
+        }
+        with patch.object(QMessageBox, "question",
+                          return_value=QMessageBox.Cancel):
+            w._tempo_trams_fet(res)
+        self.assertEqual([tuple(t) for t in vr.tempo_trams], abans)
+
+    def test_preview_accepta_aplica_el_mapa(self):
+        w = self.w
+        vr = w.visor_ref
+        res = {
+            "trams": [(0.0, 20.0, 124.0, 4, 4)],
+            "bpm_base": 124.0, "preview": True,
+            "abast": "tot", "beats": [], "downbeats": [],
+        }
+        with patch.object(QMessageBox, "question",
+                          return_value=QMessageBox.Yes):
+            w._tempo_trams_fet(res)
+        self.assertEqual(len(vr.tempo_trams), 1)
+        self.assertAlmostEqual(float(vr.tempo_trams[0].bpm), 124.0)
+
     def test_aplica_el_mapa_en_un_sol_desfer(self):
         w = self.w
         vr = w.visor_ref
@@ -7242,6 +7335,29 @@ class TestTempoPerTramsGui(unittest.TestCase):
         self.assertEqual(len(vr._undo_stack), abans + 1)
         vr.undo()
         self.assertNotEqual(len(vr.tempo_trams), 3)
+
+    def test_tot_preserva_prefix_de_diversos_trams(self):
+        w = self.w
+        vr = w.visor_ref
+        res = {
+            "trams": [(0.0, 10.0, 100.0, 4, 4),
+                      (10.0, 20.0, 100.0, 6, 8)],
+            "bpm_base": 100.0,
+            "preview": False, "abast": "tot",
+            "prefix_trams": [(0.0, 10.0, 120.0, 4, 4)],
+            "t0": 10.0,
+            "meter_regions": [(0.0, 20.0, 6, 8, "negra_punt", "")],
+            "lead_in": None,
+            "beats": [], "downbeats": [],
+        }
+        w._tempo_trams_fet(res)
+        self.assertEqual(len(vr.tempo_trams), 2)
+        self.assertAlmostEqual(float(vr.tempo_trams[0].bpm), 120.0)
+        self.assertEqual((vr.tempo_trams[0].num, vr.tempo_trams[0].den),
+                         (4, 4))
+        self.assertAlmostEqual(float(vr.tempo_trams[1].bpm), 100.0)
+        self.assertEqual((vr.tempo_trams[1].num, vr.tempo_trams[1].den),
+                         (6, 8))
 
     def test_tot_preserva_el_lead_in_de_l_usuari(self):
         w = self.w

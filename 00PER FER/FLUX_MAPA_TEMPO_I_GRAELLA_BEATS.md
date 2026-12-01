@@ -285,3 +285,31 @@ independent de la graella visible:
    - Alimentar `mapa_tempo_v2` directament amb els beats vigents (editats) i
      les marques `x/x` de la graella, sense re-executar el detector d’àudio.
    - Previsualització de la proposta abans d’aplicar-la amb un sol desfer.
+
+---
+
+## 7. Estat d'implementació (2026-12-01)
+
+Implementat en el codi:
+
+- **Edita beats** a la barra **Treball**.
+- Drag d'un beat amb **moviment de cua** (*ripple*): la cua conserva les
+  distàncies i només canvia l'interval anterior.
+- Afegir/eliminar beats, undo/refer i persistència de la graella manual.
+- Menú contextual del beat: moure, afegir, eliminar, canviar el compàs `x/x`
+  o obrir una frontera de compàs.
+- **Temps 1 deterministes** des d'`inici_analisi` i els canvis de compàs.
+- El constructor del mapa rep la graella vigent i no torna a detectar àudio
+  damunt de les edicions de l'usuari.
+- Selector de vista de **tres graelles** (`hh:mm:ss`, `Beats`, `BPM·compàs`);
+  el mode Beats activa l'eina i el snap.
+- **Previsualització visual** de la proposta: el timeline i la pista de
+  BPM/compàs es pinten temporalment amb el mapa proposat; en cancel·lar es
+  restaura la vista i el model queda intacte.
+- Resum de confirmació (trams, BPM, rang) abans d'aplicar.
+- Tests de ripple, intervals, undo, Temps 1, mapa amb beats fixos i preview.
+
+Pendent:
+
+- Proves amb el corpus real de canvis de compàs i tempo variable.
+
