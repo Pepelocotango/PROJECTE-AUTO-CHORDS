@@ -32,7 +32,7 @@ from . import bpm_unit as bpm_unit_mod  # noqa: E402
 from . import ffmpeg, partitura, pipeline, postproc, theme  # noqa: F401
 from . import finestres  # noqa: E402
 from . import config  # noqa: E402
-from . import dialeg_guia_rapida  # noqa: E402
+from . import panell_guia_tempo  # noqa: E402
 from . import dialegs  # noqa: E402
 from . import icones  # noqa: E402
 from . import panell_xifrat  # noqa: E402
@@ -207,18 +207,18 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         # desvia igualment (vegeu `_drag_*`).
         self.setAcceptDrops(True)
 
-        # Botó «Guia ràpida»: informació i accions assistides; les accions
-        # només apliquen amb confirmació. El treball fi es fa amb marcadors
-        # en viu: `+`.
+        # Botó «Guia ràpida»: mostra o amaga el panell lateral de 6 passos.
+        # El panell viu dins la finestra, no en una finestra emergent, i les
+        # seues accions deleguen en les operacions existents.
         self.b_guia = QPushButton("Guia ràpida")
         self.b_guia.setObjectName("secundari")
+        self.b_guia.setCheckable(True)
         self.b_guia.setToolTip(
-            "Guia ràpida del flux de treball: proposa inici, final, BPM, "
-            "estabilitat i mapa; aplica només amb confirmació. Per tallar "
-            "tempo i estructura en viu, fes servir ＋ o la tecla +; M afig "
-            "només un marcador.")
+            "Mostra o amaga la guia de mapa de tempo: àudio, beats, "
+            "inici/final, correcció de beats, proposta de mapa i revisió. "
+            "El panell no aplica res sense confirmació.")
         self.b_guia.setEnabled(False)          # fins que hi hagi WAV
-        self.b_guia.clicked.connect(self._obre_guia_rapida)
+        self.b_guia.toggled.connect(self._toggle_guia)
         # Dos accessos directes a la quadratura d'extrems: obrin el diàleg
         # ja enfocat a l'inici o al final (no apliquen res sense confirmar).
         self.b_audio_ini = QPushButton("Ajusta inici WAV")
@@ -553,6 +553,21 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         self.log_dock.setVisible(True)      # sortida de l'anàlisi, visible
         self.addDockWidget(Qt.BottomDockWidgetArea, self.log_dock)
 
+        # 4a. GUIA DE TEMPO integrada: panell lateral, no una finestra. Es
+        # pot deixar obert mentre es treballa al timeline; sense botó flotant.
+        self.panell_guia = panell_guia_tempo.PanellGuiaRapida(self)
+        self.dock_guia = QDockWidget("Guia de tempo", self)
+        self.dock_guia.setObjectName("dock_guia")
+        self.dock_guia.setWidget(self.panell_guia)
+        self.dock_guia.setMinimumWidth(300)
+        self.dock_guia.setFeatures(
+            QDockWidget.DockWidgetClosable | QDockWidget.DockWidgetMovable)
+        self.dock_guia.setAllowedAreas(
+            Qt.RightDockWidgetArea | Qt.LeftDockWidgetArea)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.dock_guia)
+        self.dock_guia.setVisible(False)
+        self.dock_guia.visibilityChanged.connect(self._guia_visible)
+
         # 4b. PANELL «TIPUS D'ACORD» (esquerra, DESACOPLABLE): construeix un
         #     xifrat clicant (arrel + tipus + baix) i l'escriu a la casella
         #     «Nom» de l'editor. Clicar un tipus MAI aplica res: ho fa
@@ -646,6 +661,8 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         if not getattr(self, "_geometria_restaurada", False):
             finestres.restaura(self, "Finestra", centra_si_falta=False)
             self._geometria_restaurada = True
+            if hasattr(self, "dock_guia"):
+                self._guia_visible(self.dock_guia.isVisible())
         QTimer.singleShot(0, lambda: self._canvia_mode_temps(
             self.tempo_fix.isChecked()))
 
@@ -955,23 +972,40 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             vr.set_bloquejos_tempo(**self._bloquejos_tempo)
 
     def _obre_guia_rapida(self):
-        """Obre l'assistent modeless de mapa de tempo.
+        """Mostra el panell integrat de la guia de tempo."""
+        if hasattr(self, "b_guia"):
+            self.b_guia.setChecked(True)
+        if hasattr(self, "dock_guia"):
+            self.dock_guia.setVisible(True)
+            self.dock_guia.raise_()
+        if hasattr(self, "panell_guia"):
+            self.panell_guia.obre()
 
-        És modeless perquè l'usuari puga moure el cursor, marcar inici/final
-        i arrossegar beats mentre l'assistent continua obert.
-        """
-        dlg = getattr(self, "_dlg_guia", None)
-        if dlg is not None:
-            try:
-                dlg.raise_()
-                dlg.activateWindow()
-                return
-            except RuntimeError:
-                self._dlg_guia = None
-        dlg = dialeg_guia_rapida.DialegGuiaRapida(self)
-        self._dlg_guia = dlg
-        dlg.show()
-        dlg.raise_()
+    def _toggle_guia(self, actiu):
+        """Sincronitza el botó «Guia ràpida» amb la visibilitat del dock."""
+        if not hasattr(self, "dock_guia"):
+            return
+        self.dock_guia.setVisible(bool(actiu))
+        if actiu:
+            self.dock_guia.raise_()
+            if hasattr(self, "panell_guia"):
+                self.panell_guia.obre()
+
+    def _guia_visible(self, visible):
+        """Manté el commutador del botó al dia si tanquen el dock amb la X."""
+        if not hasattr(self, "b_guia"):
+            return
+        self.b_guia.blockSignals(True)
+        self.b_guia.setChecked(bool(visible))
+        self.b_guia.blockSignals(False)
+        if visible and hasattr(self, "panell_guia"):
+            self.panell_guia.obre()
+
+    def _refresca_guia(self, *_):
+        """Actualitza el panell quan canvia el visor o el projecte."""
+        panell = getattr(self, "panell_guia", None)
+        if panell is not None:
+            panell.refresca()
 
     # --- estació d'audició (guiat v2) --------------------------------------
 

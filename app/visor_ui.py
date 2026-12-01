@@ -134,6 +134,14 @@ class VisorUIMixin:
             visor.sortida = self.sortida or pipeline.carpeta_sortida(wav)
             visor.canvis.connect(self._marca_dirty)   # edicions → projecte «brut»
             visor.beatsChanged.connect(self._on_beats_desplacats)
+            for senyal in (visor.canvis, visor.beatsChanged,
+                           visor.tempoCanviat):
+                try:
+                    senyal.disconnect(self._refresca_guia)
+                except (TypeError, AttributeError, RuntimeError):
+                    pass
+                senyal.connect(self._refresca_guia)
+            self._refresca_guia()
             if hasattr(self, "tb_snap"):
                 self._canvia_snap()   # reaplica snap/divisió escollits
             self._replica_eina()      # reaplica eina + abast del rang

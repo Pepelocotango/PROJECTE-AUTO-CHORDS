@@ -166,6 +166,8 @@ class MenusMixin:
         # (El visor és ara el widget central: ja no cal «Mostra el visor»)
         m.addAction(self.log_dock.toggleViewAction())
         self.log_dock.toggleViewAction().setText("Mostra el log")
+        m.addAction(self.dock_guia.toggleViewAction())
+        self.dock_guia.toggleViewAction().setText("Mostra la guia de tempo")
         m.addAction(self.dock_xifrat.toggleViewAction())
         self.dock_xifrat.toggleViewAction().setText("Mostra els tipus d'acord")
         m.addSeparator()

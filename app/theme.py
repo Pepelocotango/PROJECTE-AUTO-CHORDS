@@ -95,6 +95,35 @@ QGroupBox::title {{
     left: 10px;
     color: {TEXT_SOFT};
 }}
+QLabel#titol_guia {{
+    color: {TEXT};
+    font-size: 15px;
+    font-weight: 700;
+}}
+QScrollArea#scroll_guia {{
+    border: 0;
+    background: transparent;
+}}
+QWidget#contingut_guia {{
+    background: transparent;
+}}
+QFrame#targeta_guia {{
+    background: {BG_2};
+    border: 1px solid {BORDER};
+    border-radius: 7px;
+}}
+QFrame#targeta_guia[recomanat="true"] {{
+    background: {SURFACE};
+    border: 2px solid {TL_GUIDE};
+}}
+QLabel#titol_targeta_guia {{
+    color: {TEXT_SOFT};
+    font-weight: 700;
+}}
+QLabel#badge_guia {{
+    color: {TL_GUIDE};
+    font-weight: 700;
+}}
 QLabel {{
     color: {TEXT};
 }}

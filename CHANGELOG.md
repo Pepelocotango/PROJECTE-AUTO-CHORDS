@@ -39,9 +39,12 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   classificador no el converteix en `RUBATO K=0`: ignora eixe tram per a la
   graella, valida el BPM constant amb la resta i avisa amb la cobertura
   original. Si el tram canvia de periodicitat, continua rebutjant-lo.
-- La **Guia ràpida** passa a ser un **assistent modeless de 6 passos**:
-  àudio/referències → graella de beats → inici/final → correcció de beats i
-  compàs → proposta de mapa → revisió/desar/exportar. Els botons deleguen en
+- La **Guia ràpida** passa a ser un **panell integrat** dins la finestra
+  principal, no un diàleg emergent: viu en un `QDockWidget` a la dreta,
+  no flotant, i es mostra o s'amaga amb el botó o el menú **Visualitza**.
+  Té 6 targetes (àudio/referències → graella de beats → inici/final →
+  correcció de beats i compàs → proposta de mapa → revisió/desar/exportar)
+  amb el **pas recomanat** destacat segons l'estat. Els botons deleguen en
   les accions existents i es pot treballar al timeline sense tancar-lo.
 
 ### Canviat — Metrònom: «Temps» clica tots els temps del denominador (2026-11-27)

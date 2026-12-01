@@ -2528,9 +2528,9 @@ class EsquemaUiDocTests(unittest.TestCase):
                         texts.index("BPM · compàs"))
         self.assertFalse(self.w.b_audio_ini.isEnabled())
         self.assertFalse(self.w.b_audio_fi.isEnabled())
-        # des del 21-10 el botó obri la GUIA (només informació); el treball
-        # es fa amb marcadors en viu. Sense WAV el botó està desactivat.
+        # El botó mostra la guia integrada; sense WAV està desactivat.
         self.assertIsNotNone(getattr(self.w, "b_guia", None))
+        self.assertTrue(self.w.b_guia.isCheckable())
         self.assertFalse(self.w.b_guia.isEnabled())
         # Els botons de tall i marcador ja no viuen a la barra: la
         # funcionalitat queda als menús i a les tecles + / M.
@@ -2538,20 +2538,46 @@ class EsquemaUiDocTests(unittest.TestCase):
         self.assertNotIn("＋ Marcador", texts)
         self.assertFalse(hasattr(self.w, "b_marker"))
         self.assertFalse(hasattr(self.w, "b_marker_compas"))
-        with patch.object(app_main, "dialeg_guia_rapida") as mod:
-            self.w._obre_guia_rapida()
-        self.assertEqual(mod.DialegGuiaRapida.call_count, 1)
+        self.assertIsNotNone(getattr(self.w, "dock_guia", None))
+        self.assertIsNotNone(getattr(self.w, "panell_guia", None))
+        self.w._obre_guia_rapida()
+        self.assertTrue(self.w.dock_guia.isVisible())
+        self.assertFalse(self.w.dock_guia.isFloating())
 
-    def test_assistent_guia_rapida_es_modeless_i_te_sis_passos(self):
-        from app import dialeg_guia_rapida as mod
-        dlg = mod.DialegGuiaRapida(self.w)
-        try:
-            self.assertFalse(dlg.isModal())
-            self.assertEqual(dlg._pila.count(), len(mod.PASSOS))
-            self.assertEqual(len(mod.PASSOS), 6)
-        finally:
-            dlg.close()
-            dlg.deleteLater()
+    def test_guia_rapida_es_panell_integrat_i_te_sis_passos(self):
+        from app import panell_guia_tempo as mod
+        panell = self.w.panell_guia
+        self.assertIsInstance(panell, mod.PanellGuiaRapida)
+        self.assertFalse(panell.isWindow())
+        self.assertEqual(len(panell._targetes), len(mod.PASSOS))
+        self.assertEqual(len(mod.PASSOS), 6)
+        self.assertFalse(self.w.dock_guia.isFloating())
+        self.assertFalse(
+            self.w.dock_guia.features() & QW.QDockWidget.DockWidgetFloatable)
+
+    def test_guia_recomana_el_pas_segons_el_flux(self):
+        panell = self.w.panell_guia
+        self.w.wav_edit.setText("/tmp/guia.wav")
+        self.w.visor_ref = None
+        self.assertEqual(panell.pas_recomanat(), 1)
+
+        class _V:
+            qm_beats = [1.0, 2.0]
+            tempo_trams = []
+            _beats_manual = False
+
+            def rang_analisi(self):
+                return None
+
+        vr = _V()
+        self.w.visor_ref = vr
+        self.assertEqual(panell.pas_recomanat(), 2)
+        vr.rang_analisi = lambda: (1.0, 2.0)
+        self.assertEqual(panell.pas_recomanat(), 3)
+        vr._beats_manual = True
+        self.assertEqual(panell.pas_recomanat(), 4)
+        vr.tempo_trams = [object()]
+        self.assertEqual(panell.pas_recomanat(), 5)
 
     def test_botons_marcadors_analisi_a_la_barra(self):
         """Dos botons directes per als marcadors d'inici/final d'anàlisi."""

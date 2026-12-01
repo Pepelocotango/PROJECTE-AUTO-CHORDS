@@ -8,8 +8,9 @@
 > i paleta de botons unificada).
 
 L'app és **una sola finestra** (`Finestra`, `app/main.py`) amb el **visor**
-(`Visor`, `app/visor.py`) **com a widget central**. Ja no hi ha formulari
-tipus assistent ni `QDockWidget` del visor.
+(`Visor`, `app/visor.py`) **com a widget central**. Els panells laterals
+(**Guia de tempo** i **Tipus d'acord**) viuen en `QDockWidget` de la mateixa
+finestra; cap és una finestra emergent independent.
 
 ---
 
@@ -50,7 +51,8 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 | Ref | Nom al **codi** | Nom a la **UI** | Tipus |
 |-----|-----------------|-----------------|-------|
 | ⓪ | `Finestra` | finestra principal | `QMainWindow` |
-| — | `self.b_guia` | **Guia ràpida**: obri `DialegGuiaRapida`, ara un **assistent modeless de 6 passos**: àudio/referències, graella de beats (F7 o A–B), inici/final, correcció de beats i compàs, proposta de mapa (Auto + v2) i revisió/desar/exportar. Els botons deleguen en les accions existents; no reimplementen el model. Es pot treballar al timeline amb l'assistent obert. Sense WAV, desactivat | `QPushButton` |
+| — | `self.b_guia` | **Guia ràpida** (commutador): mostra o amaga el dock **Guia de tempo**. El panell té 6 targetes: àudio/referències, graella de beats (F7 o A–B), inici/final, correcció de beats i compàs, proposta de mapa (Auto + v2) i revisió/desar/exportar. El **pas recomanat** es recalcula segons l'estat (àudio, beats, rang, mapa) i es destaca; els botons deleguen en les accions existents. No és un diàleg ni una finestra emergent. Sense WAV, desactivat | `QPushButton` (checkable) |
+| — | `self.panell_guia` · `self.dock_guia` | **Guia de tempo** (panell integrat): `PanellGuiaRapida` dins d'un `QDockWidget` a la dreta, **no flotant**; es pot moure a esquerra/dreta o tancar amb la X. L'estat del dock es guarda amb la resta de la finestra; en obrir-se salta al pas recomanat | `PanellGuiaRapida` en `QDockWidget` |
 | — | `self.b_lock_bpm` · `self.b_lock_n` · `self.b_lock_compas` | **Candaus del mapa de tempo** (icona oberta/tancada): bloquegen globalment els canvis de **BPM intern**, **N de compassos** i **x/x**. Són independents, comencen desactivats, no es guarden entre sessions i **no permeten més de dos actius**. Les anàlisis automàtiques poden executar-se; si l’usuari confirma una aplicació, els candaus es respecten. Les operacions que canviarien un camp bloquejat es rebutgen senceres | `QPushButton` (checkable) ×3 |
 | — | `self.b_audio_ini` · `self.b_audio_fi` | **Ajusta inici WAV** · **Ajusta final WAV**: obrin `DialegQuadratura` ja enfocat a l'inici o al final. No apliquen res sense confirmar. Sense WAV, desactivats | `QPushButton` |
 | — | `self.b_analisi_ini` · `self.b_analisi_fi` | **Inici anàlisi** · **Final anàlisi** (icones `arrow-left-to-line` / `arrow-right-to-line`, sense text): posen el marcador únic `inici_analisi` / `final_analisi` al cursor, amb el snap actual. Són els dos accessos directes de la barra **Treball**; equivalen a les accions del menú **Analitza**. Sense WAV, desactivats | `QPushButton` ×2 |
@@ -82,7 +84,7 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 
 | Barra | Contingut |
 |-------|-----------|
-| **Treball** (barra 1, fila 1) | **Guia ràpida** (assistent modeless de 6 passos) → **Ajusta inici WAV** · **Ajusta final WAV** · **Inici anàlisi** (icona `arrow-left-to-line`) · **Final anàlisi** (icona `arrow-right-to-line`) → **selector de vista** (**BPM·compàs** / **hh:mm:ss** / **Beats**) → **Analitza** · **Beats/BPM** · **Beats del clip** · **Beats A–B** · **Onsets A–B** · **Edita beats** → **Desfer** (icona `undo-2`) · **Refer** (icona `redo-2`). Obrir i exportar viuen al menú **Fitxer** |
+| **Treball** (barra 1, fila 1) | **Guia ràpida** (mostra/amaga el dock **Guia de tempo**) → **Ajusta inici WAV** · **Ajusta final WAV** · **Inici anàlisi** (icona `arrow-left-to-line`) · **Final anàlisi** (icona `arrow-right-to-line`) → **selector de vista** (**BPM·compàs** / **hh:mm:ss** / **Beats**) → **Analitza** · **Beats/BPM** · **Beats del clip** · **Beats A–B** · **Onsets A–B** · **Edita beats** → **Desfer** (icona `undo-2`) · **Refer** (icona `redo-2`). Obrir i exportar viuen al menú **Fitxer** |
 | **Temps** (barra 1, fila 2) | **TAP** · **TAP→** (mòbil: mou el fi del clip) · **BPM intern** (negres/minut) · **BPM del clip** en la seua unitat de pols (p. ex. `80` en `6/8` amb `negra amb punt`) · **Compàs** del clip (p. ex. `6/8`), tot **només lectura**. L'edició del BPM i del Compàs és a la **franja Editor**; en canviar només el compàs, el **BPM intern no canvia** i el visible es recalcula. La unitat de pols es pot canviar des del menú contextual del clip i des del diàleg del clip. **×2/÷2** viu al **menú contextual del clip de tempo** |
 | **Transport** (fila 3) | **`play`/`pause`** (play/pausa) · `square` · `rewind` · `fast-forward` · `arrow-left-to-line` (A) · `arrow-right-to-line` (B) · `repeat-2` (loop) · **`x` (neteja el loop)** · `zoom-out` · `zoom-in` · `maximize` (Tot) · **`focus` (zoom a la selecció)** · `volume-x` (mute) · **selector de velocitat (0,5–3×, to mantingut)** · `metronome` · volum del clic · **[patró Auto/Compàs/Temps/Grup/Beats QM/BPM percebuts/BPM interns]** · **[Quantitza]** · **[BPM…]** · **[Snap]** (interruptor) · **[selector de divisió de graella]** · **[Eina: intel·ligent]** (commutador; passa a «Eina: marc» — també amb la tecla `E` i al menú Selecciona) |
 
@@ -93,7 +95,7 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 | **Fitxer** | Obre àudio… (Ctrl+O) · Obre projecte… · Obre recent… · Desa (Ctrl+S) · Desa com… · Desa una còpia… · Reverteix · **Restaura una còpia de seguretat…** · **Desa i exporta-ho tot…** (Ctrl+Shift+E) · Exporta WAV's… (Ctrl+E) · Exporta àudio… · Exporta la partitura… · **Exporta mapa de tempo (MIDI)…** · Inclou la partitura (xifrat) · Obre la carpeta de sortida · Surt (Ctrl+Q) |
 | **Edita** | Desfer (Ctrl+Z) · Refer (Ctrl+Y) · Refer (alternatiu) · Retalla (Ctrl+X) · Copia (Ctrl+C) · Enganxa (Ctrl+V) · Afegeix acord… · Afegeix secció… · Parteix l'acord al cursor… · Parteix la secció al cursor… · Afegeix tram de tempo/compàs… · Parteix el tram al cursor… · **Parteix el tempo al cursor** (Fin) · **Parteix l'estructura al cursor** (0) · **Parteix tempo i estructura al cursor** (+) · Elimina element (Del) · Duplica element (Ctrl+D) · Reanomena element (F2) · Troba i reemplaça… (Ctrl+H) · **Quadra els extrems de la WAV…** · Paràmetres… · Retard global de reproducció… |
 | **Selecciona** | Selecciona l'acord del cursor · Selecciona la secció del cursor · Selecciona el tram de tempo/compàs del cursor · Loop a la selecció (L) · Marca inici de loop (A) (Ctrl+[) · Marca fi de loop (B) (Ctrl+]) · Neteja el loop · Activa/desactiva loop · Eina de marc (rubber-band) |
-| **Visualitza** | Zoom + (Ctrl++) · Zoom − (Ctrl+−) · Zoom total (Ctrl+0) · Mostra el log · Mostra els tipus d'acord · Metrònom |
+| **Visualitza** | Zoom + (Ctrl++) · Zoom − (Ctrl+−) · Zoom total (Ctrl+0) · Mostra el log · Mostra la guia de tempo · Mostra els tipus d'acord · Metrònom |
 | **Analitza** | Analitza l'àudio (acords + estructura) (F5) · **Analitza només els acords… (F6)** · **Analitza acords al rang A–B…** · **Analitza beats, downbeats i BPM (F7)** · **Beats del clip** (QM només al tram de tempo seleccionat)· Quantitza el model… · **Quantitza BPM** (Sense decimals · 1 decimal · 2 decimals) · Converteix el tram de tempo a rubato · Converteix el rubato a normal · Detecta el tempo per trams… · Detecta el mapa de tempo (per beats)… · Afegeix un marcador (M) · **Marca l'inici de l'anàlisi** · **Marca el final de l'anàlisi** · Esborra l'últim marcador · Inclou estructura |
 | **Ajuda** | Dreceres de teclat · **Configura les dreceres…** · Obre la carpeta del registre · Quant a Auto Chords |
 

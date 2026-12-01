@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Assistent interactiu per construir el mapa de tempo.
+"""Panell integrat per construir el mapa de tempo.
 
-Substitueix la vella guia de només informació. És un diàleg **no modal**:
-l'usuari pot moure el cursor, arrossegar beats o canviar paràmetres a la
-finestra principal mentre l'assistent continua obert.
+Substitueix el vell diàleg modeless per un `QWidget` que viu dins d'un
+`QDockWidget` de la finestra principal. L'usuari pot moure el cursor,
+arrossegar beats o canviar paràmetres al timeline mentre el panell continua
+visible.
 
-L'assistent no reimplementa cap operació: els botons deleguen en les accions
+El panell no reimplementa cap operació: els botons deleguen en les accions
 existents de la finestra (F7, marcadors, Edita beats, Detecta el tempo per
 trams, desar/exportar).
 """
-from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtWidgets import (
-    QDialog, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout,
-    QWidget,
-)
+from html import escape
 
-from .finestres import GeometriaMixin
-from .info_box import InfoDialogMixin
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+    QVBoxLayout, QWidget,
+)
 
 
 PASSOS = (
@@ -54,27 +54,27 @@ PASSOS = (
 )
 
 
-class DialegGuiaRapida(InfoDialogMixin, GeometriaMixin, QDialog):
-    """Assistent modeless de 6 passos per al mapa de tempo."""
+class PanellGuiaRapida(QWidget):
+    """Guia de 6 passos dins d'un dock, amb el pas recomanat destacat."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Assistent de mapa de tempo")
-        self.setModal(False)
-        self.setWindowModality(Qt.NonModal)
-        self.resize(680, 500)
+        self.finestra = parent
+        self._recomanat = 0
+        self._botons = []
+        self._targetes = []
+        self.setObjectName("panell_guia")
+        self.setMinimumWidth(300)
+
         v = QVBoxLayout(self)
-
-        self._pila = QStackedWidget()
-        self._botons = []          # [(pas, QPushButton)]
-        for i, (titol, text) in enumerate(PASSOS):
-            self._pila.addWidget(self._crea_pagina(i, titol, text))
-        v.addWidget(self._pila, 1)
-
-        self._punts = QLabel("")
-        self._punts.setAlignment(Qt.AlignCenter)
-        self._punts.setStyleSheet("color: #777;")
-        v.addWidget(self._punts)
+        v.setContentsMargins(8, 8, 8, 8)
+        v.setSpacing(8)
+        cap = QHBoxLayout()
+        titol = QLabel("Mapa de tempo")
+        titol.setObjectName("titol_guia")
+        cap.addWidget(titol)
+        cap.addStretch(1)
+        v.addLayout(cap)
 
         self.lb_estat = QLabel("")
         self.lb_estat.setWordWrap(True)
@@ -82,96 +82,112 @@ class DialegGuiaRapida(InfoDialogMixin, GeometriaMixin, QDialog):
         self.lb_estat.setObjectName("secundari")
         v.addWidget(self.lb_estat)
 
-        f = QHBoxLayout()
-        self.b_ant = QPushButton("◀ Anterior")
-        self.b_ant.setToolTip("Pas anterior de l'assistent")
-        self.b_ant.clicked.connect(self._anterior)
-        f.addWidget(self.b_ant)
-        f.addStretch(1)
-        self.b_seg = QPushButton("Següent ▶")
-        self.b_seg.setToolTip("Pas seguent de l'assistent")
-        self.b_seg.clicked.connect(self._seguent)
-        f.addWidget(self.b_seg)
-        self.b_tanca = QPushButton("Tanca")
-        self.b_tanca.setToolTip("Tanca l'assistent (no aplica res)")
-        self.b_tanca.clicked.connect(self.close)
-        f.addWidget(self.b_tanca)
-        v.addLayout(f)
+        self._scroll = QScrollArea()
+        self._scroll.setObjectName("scroll_guia")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.NoFrame)
+        contingut = QWidget()
+        contingut.setObjectName("contingut_guia")
+        self._llista = QVBoxLayout(contingut)
+        self._llista.setContentsMargins(0, 0, 0, 0)
+        self._llista.setSpacing(7)
+        for i, (titol_pas, text) in enumerate(PASSOS):
+            self._llista.addWidget(self._crea_targeta(i, titol_pas, text))
+        self._llista.addStretch(1)
+        self._scroll.setWidget(contingut)
+        v.addWidget(self._scroll, 1)
 
-        self._timer = QTimer(self)
-        self._timer.setInterval(500)
-        self._timer.timeout.connect(self._refresca)
-        self._timer.start()
-        self._pila.currentChanged.connect(self._actualitza)
-        self._actualitza()
+        self.refresca()
 
-    # -- construcció ------------------------------------------------------
-    def _crea_pagina(self, i, titol, text):
-        pag = QWidget()
-        pv = QVBoxLayout(pag)
-        lb_t = QLabel(titol)
-        lb_t.setStyleSheet("font-size: 14pt; font-weight: bold;")
-        pv.addWidget(lb_t)
+    def _crea_targeta(self, i, titol, text):
+        card = QFrame()
+        card.setObjectName("targeta_guia")
+        card.setProperty("recomanat", "false")
+        v = QVBoxLayout(card)
+        v.setContentsMargins(9, 7, 9, 7)
+        v.setSpacing(5)
+        cap = QHBoxLayout()
+        lb_titol = QLabel(titol)
+        lb_titol.setObjectName("titol_targeta_guia")
+        lb_titol.setWordWrap(True)
+        cap.addWidget(lb_titol, 1)
+        badge = QLabel("Ara")
+        badge.setObjectName("badge_guia")
+        badge.setVisible(False)
+        cap.addWidget(badge)
+        v.addLayout(cap)
+
         lb = QLabel(text)
         lb.setWordWrap(True)
         lb.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         lb.setTextFormat(Qt.RichText)
-        pv.addWidget(lb, 1)
+        v.addWidget(lb)
 
-        accions = QHBoxLayout()
+        accions = QGridLayout()
+        accions.setContentsMargins(0, 0, 0, 0)
+        accions.setHorizontalSpacing(5)
+        accions.setVerticalSpacing(4)
+        self._crea_accions(i, accions)
+        accions.setColumnStretch(0, 1)
+        accions.setColumnStretch(1, 1)
+        v.addLayout(accions)
+
+        self._targetes.append((card, badge))
+        return card
+
+    def _crea_accions(self, i, grid):
         if i == 0:
-            self._afegeix_boto(accions, i, "Obre àudio…", self._obre_audio,
-                               "Obre una altra cançó")
-            self._afegeix_boto(accions, i, "TAP", self._tap,
+            self._afegeix_boto(grid, i, 0, "Obre àudio…", self._obre_audio,
+                               "Obre una altra cançó", cal_audio=False)
+            self._afegeix_boto(grid, i, 1, "TAP", self._tap,
                                "Tap tempo: polsa 4 vegades seguint el ritme")
         if i == 1:
-            self._afegeix_boto(accions, i, "Detecta beats (F7)",
+            self._afegeix_boto(grid, i, 0, "Detecta beats (F7)",
                                self._detecta_beats,
                                "Detecta beats, downbeats i BPM")
-            self._afegeix_boto(accions, i, "Beats A–B", self._beats_loop,
+            self._afegeix_boto(grid, i, 1, "Beats A–B", self._beats_loop,
                                "Re-analitza els beats només al loop A–B")
         if i == 2:
-            self._afegeix_boto(accions, i, "Marca inici", self._marca_inici,
+            self._afegeix_boto(grid, i, 0, "Marca inici", self._marca_inici,
                                "Marca inici_analisi al cursor")
-            self._afegeix_boto(accions, i, "Marca final", self._marca_final,
+            self._afegeix_boto(grid, i, 1, "Marca final", self._marca_final,
                                "Marca final_analisi al cursor")
-            self._afegeix_boto(accions, i, "Proposa inici",
+            self._afegeix_boto(grid, i, 2, "Proposa inici",
                                self._proposa_inici,
                                "Proposa l'onset més pròxim al cursor")
-            self._afegeix_boto(accions, i, "Proposa final",
+            self._afegeix_boto(grid, i, 3, "Proposa final",
                                self._proposa_final,
-                               "Proposa l'onset més pròxim al cursor")
+                               "Proposa el final més pròxim al cursor")
         if i == 3:
-            self._afegeix_boto(accions, i, "Activa Edita beats", self._edita,
+            self._afegeix_boto(grid, i, 0, "Activa Edita beats", self._edita,
                                "Activa la graella editable")
-            self._afegeix_boto(accions, i, "Vista BPM/compàs", self._vista_bpm,
+            self._afegeix_boto(grid, i, 1, "Vista BPM/compàs", self._vista_bpm,
                                "Torna a la graella BPM/compàs")
         if i == 4:
-            self._afegeix_boto(accions, i, "Detecta el tempo per trams",
+            self._afegeix_boto(grid, i, 0, "Detecta el tempo",
                                self._detecta_mapa,
                                "Proposa el mapa amb Auto + v2")
         if i == 5:
-            self._afegeix_boto(accions, i, "Reprodueix/Atura", self._play,
+            self._afegeix_boto(grid, i, 0, "Reprodueix/Atura", self._play,
                                "Escolta la cançó")
-            self._afegeix_boto(accions, i, "Desa", self._desa,
+            self._afegeix_boto(grid, i, 1, "Desa", self._desa,
                                "Desa el projecte")
-            self._afegeix_boto(accions, i, "Exporta", self._exporta,
+            self._afegeix_boto(grid, i, 2, "Exporta", self._exporta,
                                "Exporta el paquet complet")
-        accions.addStretch(1)
-        pv.addLayout(accions)
-        return pag
 
-    def _afegeix_boto(self, lay, pas, text, slot, tip):
+    def _afegeix_boto(self, grid, pas, idx, text, slot, tip, cal_audio=True):
         b = QPushButton(text)
         b.setObjectName("secundari")
         b.setToolTip(tip)
+        b.setProperty("cal_audio", bool(cal_audio))
         b.clicked.connect(slot)
-        lay.addWidget(b)
+        grid.addWidget(b, idx // 2, idx % 2)
         self._botons.append((pas, b))
 
-    # -- accions (delegades a la finestra) --------------------------------
     def _pare(self):
-        return self.parent()
+        if self.finestra is not None:
+            return self.finestra
+        return self.window()
 
     def _exec(self, fn):
         try:
@@ -181,7 +197,7 @@ class DialegGuiaRapida(InfoDialogMixin, GeometriaMixin, QDialog):
             if pare is not None and hasattr(pare, "registra"):
                 pare.registra(f"assistent: {e}")
         finally:
-            self._refresca()
+            self.refresca()
 
     def _obre_audio(self):
         pare = self._pare()
@@ -258,17 +274,19 @@ class DialegGuiaRapida(InfoDialogMixin, GeometriaMixin, QDialog):
         if pare is not None and hasattr(pare, "exporta"):
             self._exec(pare.exporta)
 
-    # -- estat ------------------------------------------------------------
-    def _refresca(self):
+    def refresca(self):
         pare = self._pare()
+        recomanat = self.pas_recomanat()
+        self._actualitza_targetes(recomanat)
         if pare is None:
+            self.lb_estat.setText("<b>Finestra:</b> no disponible")
             return
         wav = getattr(pare, "wav_edit", None)
         ruta = wav.text().strip() if wav is not None else ""
         vr = getattr(pare, "visor_ref", None)
         parts = []
         if ruta:
-            parts.append(f"<b>Àudio:</b> {ruta.rsplit('/', 1)[-1]}")
+            parts.append(f"<b>Àudio:</b> {escape(ruta.rsplit('/', 1)[-1])}")
         else:
             parts.append("<b>Àudio:</b> cap")
         if vr is not None:
@@ -297,33 +315,54 @@ class DialegGuiaRapida(InfoDialogMixin, GeometriaMixin, QDialog):
         self.lb_estat.setText("<br>".join(parts))
         hi_audio = bool(ruta)
         for _pas, b in self._botons:
-            b.setEnabled(hi_audio or _pas == 0)
+            b.setEnabled(hi_audio or not bool(b.property("cal_audio")))
 
-    def _actualitza(self):
-        i, n = self._pila.currentIndex(), self._pila.count()
-        self._punts.setText(" · ".join(
-            "●" if j == i else "○" for j in range(n)))
-        self.b_ant.setEnabled(i > 0)
-        self.b_seg.setText("Tanca" if i == n - 1 else "Següent ▶")
-        self._refresca()
-
-    # -- navegació --------------------------------------------------------
-    def _anterior(self):
-        if self._pila.currentIndex() > 0:
-            self._pila.setCurrentIndex(self._pila.currentIndex() - 1)
-
-    def _seguent(self):
-        if self._pila.currentIndex() < self._pila.count() - 1:
-            self._pila.setCurrentIndex(self._pila.currentIndex() + 1)
-        else:
-            self.close()
-
-    def closeEvent(self, event):
-        try:
-            self._timer.stop()
-        except RuntimeError:
-            pass
+    def pas_recomanat(self):
         pare = self._pare()
-        if pare is not None and getattr(pare, "_dlg_guia", None) is self:
-            pare._dlg_guia = None
-        super().closeEvent(event)
+        if pare is None:
+            return 0
+        wav = getattr(pare, "wav_edit", None)
+        ruta = wav.text().strip() if wav is not None else ""
+        if not ruta:
+            return 0
+        vr = getattr(pare, "visor_ref", None)
+        if vr is None:
+            return 1
+        beats = [float(t) for t in (getattr(vr, "qm_beats", None) or ())]
+        if not beats:
+            return 1
+        try:
+            rang = vr.rang_analisi()
+        except Exception:  # noqa: BLE001
+            rang = None
+        if not rang:
+            return 2
+        if not getattr(vr, "tempo_trams", None):
+            if getattr(vr, "_beats_manual", False):
+                return 4
+            return 3
+        return 5
+
+    def _actualitza_targetes(self, recomanat):
+        self._recomanat = recomanat
+        for i, (card, badge) in enumerate(self._targetes):
+            actiu = i == recomanat
+            badge.setVisible(actiu)
+            card.setProperty("recomanat", "true" if actiu else "false")
+            card.style().unpolish(card)
+            card.style().polish(card)
+            card.update()
+
+    def _scroll_a_recomanat(self):
+        if 0 <= self._recomanat < len(self._targetes):
+            self._scroll.ensureWidgetVisible(
+                self._targetes[self._recomanat][0], 0, 16)
+
+    def obre(self):
+        self.refresca()
+        self._scroll_a_recomanat()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresca()
+        self._scroll_a_recomanat()

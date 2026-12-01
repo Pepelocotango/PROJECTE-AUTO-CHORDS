@@ -257,7 +257,6 @@ Vegeu **`LLICENCIES_TERCERS.md`**.
 | `dialeg_analitza_bpm.py` | Diàleg d'anàlisi de BPM/beats. |
 | `dialeg_canvi_unitat.py` | Canvi explícit d'unitat de pols (clip). |
 | `dialeg_dreceres.py` | — |
-| `dialeg_guia_rapida.py` | Assistent interactiu per construir el mapa de tempo. |
 | `dialeg_opcions.py` | Diàleg d'opcions d'autodetecció (BPM/acords/estructura). |
 | `dialeg_quadratura.py` | Diàleg per quadrar els extrems de la còpia WAV a compassos sencers. |
 | `dialeg_quantitza.py` | Diàleg de quantització a la graella. |
@@ -287,6 +286,7 @@ Vegeu **`LLICENCIES_TERCERS.md`**.
 | `menus.py` | Menús, dreceres i ajuda de la finestra (F3). |
 | `metronom.py` | metronom.py — generador de clics de metrònom (numpy pur, sense Qt). |
 | `opcions.py` | Opcions persistents i valors per defecte dels diàlegs. |
+| `panell_guia_tempo.py` | Panell integrat per construir el mapa de tempo. |
 | `panell_xifrat.py` | Panell «Tipus d'acord» — construeix un xifrat clicant (dock de l'esquerra). |
 | `partitura.py` | Exportació de partitura (xifrat) des dels resultats d'Auto Chords. |
 | `pipeline.py` | façana del backend (re-exporta els símbols públics) |
