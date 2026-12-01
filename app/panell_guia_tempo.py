@@ -42,8 +42,9 @@ PASSOS = (
      "compàs, fes <b>botó dret sobre el beat exacte → Canvia el compàs "
      "ací</b>. Si el beat és dolent, corregeix-lo primer."),
     ("5 · Proposa el mapa",
-     "Prem <b>Detecta el tempo per trams</b> i tria <b>Auto + Classificador "
-     "v2</b>.<br><br>L'app usarà la graella de beats vigent, respectarà els "
+     "Prem <b>Detecta el tempo per trams</b>; per defecte ja ve seleccionat "
+     "<b>Auto + Classificador v2</b>.<br><br>L'app usarà la graella de beats "
+     "vigent, respectarà els "
      "canvis de compàs i mostrarà una previsualització abans d'aplicar. "
      "Cancel·lar no toca res."),
     ("6 · Revisa i desa",

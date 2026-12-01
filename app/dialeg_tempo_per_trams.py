@@ -11,14 +11,25 @@ from app import bpm_unit
 from app.finestres import GeometriaMixin
 from app.info_box import InfoDialogMixin
 
+DEFECTES_DETECCIO = {
+    "cada": 62,
+    "tolerancia": 0.5,
+    "motor": "auto",
+    "mode": "v2",
+    "sensibilitat": 50,
+    "tolerancia_ms": 60.0,
+    "min_compassos": 2,
+    "max_compassos": 32,
+}
+
+
 class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     """«Detecta el tempo per trams»: mapa de BPM cada N compassos.
 
     És l'acció automàtica per a cançons amb **tempo variable**: es detecta un
-    BPM cada `cada` compassos (per defecte 62 en mapes de 2+ trams i 4 en el
-    cas d'un sol tram) i les fronteres cauen sempre en una línia de compàs.
-    Els veïns amb un BPM quasi igual es fusionen. En 2+ trams el primer és
-    manual i el detector usa el compàs/pols del tram principal.
+    BPM cada `cada` compassos i les fronteres cauen sempre en una línia de
+    compàs. Per defecte usa **Auto + Classificador v2**, que prova motors i
+    unitats i només parteix el mapa si la deriva ho exigeix.
 
     L'usuari tria l'**abast** (tota la cançó o només el clip de tempo
     seleccionat) i el **motor** de beats (Queen Mary amb compassos, només
@@ -26,11 +37,13 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
     """
 
     def __init__(self, parent, durada=0.0, num=4, den=4, cada=None,
-                 tolerancia=0.5, unit=None, te_clip=False, clip_info=None,
+                 tolerancia=None, unit=None, te_clip=False, clip_info=None,
                  un_sol_tram=False):
         super().__init__(parent)
         if cada is None:
-            cada = 4 if un_sol_tram else 62
+            cada = DEFECTES_DETECCIO["cada"]
+        if tolerancia is None:
+            tolerancia = DEFECTES_DETECCIO["tolerancia"]
         self.setWindowTitle("Detecta el tempo per trams")
         self.setMinimumWidth(520)
         self.setSizeGripEnabled(False)
@@ -58,19 +71,19 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
         self.cb_motor.addItem("Auto (prova motors/unitats; v2)", "auto")
         self.cb_motor.setCurrentIndex(
-            self.cb_motor.findData("nostre" if un_sol_tram else "qm"))
+            self.cb_motor.findData(DEFECTES_DETECCIO["motor"]))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
-            "«Beats + compassos» (per defecte en 2+ trams) ancora les "
-            "fronteres als downbeats de QM; «només beats» és més ràpid; "
-            "«nostre» (per defecte en un sol tram) és el motor intern. "
-            "«Auto» només s'usa amb el mode v2: prova QM/nostre i les "
-            "unitats que encaixen, i tria el millor p95/cobertura.")
+            "«Auto» (per defecte) prova QM/nostre i les unitats que "
+            "encaixen, i tria el millor p95/cobertura; només s'usa amb el "
+            "mode v2. «Beats + compassos» ancora les fronteres als "
+            "downbeats de QM; «només beats» és més ràpid; «nostre» és el "
+            "motor intern.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSlider(Qt.Horizontal)
         self.sp_sens.setRange(0, 100)
-        self.sp_sens.setValue(50)
+        self.sp_sens.setValue(DEFECTES_DETECCIO["sensibilitat"])
         self.sp_sens.setToolTip(
             "Sensibilitat del detector: 0 = estable (menys canvis de tempo), "
             "100 = flexible (accepta més variació).")
@@ -85,23 +98,24 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.cb_mode.addItem("Encaixa a beats (minimax)", "encaix")
         self.cb_mode.addItem("Classificador v2 (mínim trams)", "v2")
         self.cb_mode.setCurrentIndex(
-            self.cb_mode.findData("fixa" if un_sol_tram else "encaix"))
+            self.cb_mode.findData(DEFECTES_DETECCIO["mode"]))
         self.cb_mode.setToolTip(
             "Adaptativa tria trams de durada variable amb deriva màxima. La "
             "graella fixa mesura un BPM cada N compassos. «Encaixa a beats» "
             "fa la mateixa graella però ajusta el BPM de cada tram per "
-            "minimax als beats detectats. «Classificador v2» prova un sol "
-            "BPM i només parteix si el p95 dels residus ho exigeix; usa els "
-            "marcadors d'inici/final i 40–60 ms.")
+            "minimax als beats detectats. «Classificador v2» (per defecte) "
+            "prova un sol BPM i només parteix si el p95 dels residus ho "
+            "exigeix; usa els marcadors d'inici/final i 40–60 ms.")
         form.addRow("Mode:", self.cb_mode)
 
         self.sp_eps = QSlider(Qt.Horizontal)
         self.sp_eps.setRange(5, 200)
-        self.sp_eps.setValue(25)
+        self.sp_eps.setValue(int(DEFECTES_DETECCIO["tolerancia_ms"]))
         self.sp_eps.setToolTip(
-            "Deriva màxima permesa dins d'un tram (només en mode adaptatiu). "
-            "25 ms és un bon equilibri.")
-        self.lb_eps = QLabel("25 ms")
+            "Deriva màxima permesa dins d'un tram (adaptatiu) o marge del "
+            "classificador v2. Per defecte 60 ms en v2.")
+        self.lb_eps = QLabel(
+            f"{int(DEFECTES_DETECCIO['tolerancia_ms'])} ms")
         self.sp_eps.valueChanged.connect(
             lambda v: self.lb_eps.setText(f"{v} ms"))
         self.fila_eps = self._fila(self.sp_eps, self.lb_eps)
@@ -109,10 +123,10 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
         self.sp_min = QSlider(Qt.Horizontal)
         self.sp_min.setRange(1, 32)
-        self.sp_min.setValue(2)
+        self.sp_min.setValue(DEFECTES_DETECCIO["min_compassos"])
         self.sp_min.setToolTip(
-            "Cap tram no serà més curt que estos compassos (només en mode "
-            "adaptatiu; evita micro-trams per jitter del detector).")
+            "Cap tram no serà més curt que estos compassos (adaptatiu i v2; "
+            "evita micro-trams per jitter del detector).")
         self.lb_min = QLabel("2 compassos")
         self.sp_min.valueChanged.connect(self._min_canviat)
         self.sp_min.valueChanged.connect(
@@ -122,10 +136,10 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
         self.sp_max = QSlider(Qt.Horizontal)
         self.sp_max.setRange(1, 64)
-        self.sp_max.setValue(32)
+        self.sp_max.setValue(DEFECTES_DETECCIO["max_compassos"])
         self.sp_max.setToolTip(
             "Cap tram no serà més llarg que estos compassos, encara que la "
-            "deriva permeta allargar-lo més (només en mode adaptatiu).")
+            "deriva permeta allargar-lo més (adaptatiu i v2).")
         self.lb_max = QLabel("32 compassos")
         self.sp_max.valueChanged.connect(self._max_canviat)
         self.sp_max.valueChanged.connect(

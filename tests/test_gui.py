@@ -6301,16 +6301,16 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        # Defecte multi-tram: QM (beats + compassos), encaix, cada 62 i
-        # fusió 0,500 % (calibratge 2026-11-27 sobre tot el corpus).
+        # Defecte robust per a tot el corpus: Auto + v2, marge 60 ms,
+        # cada 62 i fusió 0,500 % (la resta de paràmetres no s'usa en v2).
         self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra")
-        self.assertEqual(d.motor(), "qm")
+        self.assertEqual(d.motor(), "auto")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
-        self.assertEqual(d.mode(), "encaix")
+        self.assertEqual(d.mode(), "v2")
         self.assertEqual(d.sp_tol.value(), 500)
-        self.assertAlmostEqual(d.tolerancia_ms(), 25.0)
+        self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
         self.assertEqual(d.min_compassos(), 2)
         self.assertGreaterEqual(d.max_compassos(), d.min_compassos())
         self.assertIn("180.00", d.lb_info.text())
@@ -6320,12 +6320,12 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0)
         modes = [d.cb_mode.itemData(i) for i in range(d.cb_mode.count())]
         self.assertEqual(modes, ["adaptatiu", "fixa", "encaix", "v2"])
-        # Per defecte: encaix → cada/fusió actius; deriva/mín/màx no.
-        self.assertEqual(d.mode(), "encaix")
+        # Per defecte: v2 → deriva/mín/màx actius; cada/fusió no.
+        self.assertEqual(d.mode(), "v2")
         for w in (d.sp_cada, d.sp_tol):
-            self.assertTrue(w.isEnabled())
-        for w in (d.sp_eps, d.sp_min, d.sp_max):
             self.assertFalse(w.isEnabled())
+        for w in (d.sp_eps, d.sp_min, d.sp_max):
+            self.assertTrue(w.isEnabled())
         d.sp_sens.setValue(80)
         self.assertAlmostEqual(d.sensibilitat(), 80.0)
         d.sp_cada.setValue(8)
@@ -6381,7 +6381,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                   for i in range(d.cb_abast.count())]
         self.assertEqual(abasts, ["tot", "clip"])
         self.assertEqual(d.abast(), "clip")
-        self.assertEqual(d.motor(), "qm")
+        self.assertEqual(d.motor(), "auto")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.sp_sens.setValue(80)
@@ -6401,9 +6401,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
         self.assertEqual(motors, ["qm", "qm_beats", "nostre", "auto"])
-        # Per defecte multi-tram, QM (beats + compassos); el calibratge
-        # 2026-11-27 el tria per a 2+ trams.
-        self.assertEqual(d.motor(), "qm")
+        # Per defecte Auto: prova motors i unitats amb el mode v2.
+        self.assertEqual(d.motor(), "auto")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.deleteLater()
@@ -6447,14 +6446,15 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d.close()
         d.deleteLater()
 
-    def test_un_sol_tram_usa_nostre_fixa_c4_fusio_mig(self):
+    def test_un_sol_tram_usa_auto_v2_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(
             None, durada=60.0, num=6, den=8, unit="negra_punt",
             un_sol_tram=True)
-        self.assertEqual(d.motor(), "nostre")
-        self.assertEqual(d.mode(), "fixa")
-        self.assertEqual(d.valors(), (4, 0.005))
+        self.assertEqual(d.motor(), "auto")
+        self.assertEqual(d.mode(), "v2")
+        self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra_punt")
+        self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
         self.assertEqual(d.sp_tol.value(), 500)
         d.deleteLater()
 
