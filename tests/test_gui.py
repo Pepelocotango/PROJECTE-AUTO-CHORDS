@@ -4296,7 +4296,7 @@ class TestArrossegaMarcadorsTimeline(unittest.TestCase):
         self.tl = TimelineView(audio, [], [], 120.0, 4, True)
         self.tl.resize(800, 400)
         self.tl.set_snap(False)
-        self.tl.set_marcadors([(1.0, "seccio"), (6.0, "inici")])
+        self.tl.set_marcadors([(1.0, "seccio"), (6.0, "inici_analisi")])
         self.moguts = []
         self.tl.markerMoved.connect(
             lambda a, b: self.moguts.append((a, b)))
@@ -4376,7 +4376,7 @@ class TestArrossegaMarcadorsTimeline(unittest.TestCase):
 
     def test_no_fusiona_dos_marcadors(self):
         from app import marcadors as M
-        self.tl.set_marcadors([(1.0, "seccio"), (5.0, "inici")])
+        self.tl.set_marcadors([(1.0, "seccio"), (5.0, "inici_analisi")])
         nou = self.tl._marcador_temps_segur(5.001, 1.0, 3.0)
         self.assertGreater(nou, 5.0)
         self.assertEqual(
@@ -4707,12 +4707,12 @@ class TestEdicioAudioVisor(unittest.TestCase):
         self.assertEqual(self.v.qm_beats, [2.0, 3.0, 8.0])
         self.assertEqual(self.v.qm_downbeats, [2.0, 8.0])
         self.assertEqual(self.v.marcadors, [2.0, 7.0, 8.0])
-        self.assertEqual(self.v.marcador_tipus[2.0], "inici")
-        self.assertEqual(self.v.marcador_tipus[8.0], "final")
+        self.assertEqual(self.v.marcador_tipus[2.0], "inici_analisi")
+        self.assertEqual(self.v.marcador_tipus[8.0], "final_analisi")
         self.assertEqual(self.v.llista_marcadors.rowCount(), 3)
         self.assertEqual(
             [self.v.llista_marcadors.item(i, 1).text() for i in range(3)],
-            ["inici", "seccio", "final"])
+            ["inici_analisi", "seccio", "final_analisi"])
         self.assertEqual(self.v.pos, 4.0)
         self.assertEqual((self.v.loop_a, self.v.loop_b), (2.0, 7.0))
         self.assertEqual(len(self.v._undo_stack), 1)
@@ -4738,8 +4738,8 @@ class TestEdicioAudioVisor(unittest.TestCase):
         self.assertEqual(self.v.qm_downbeats, [2.0, 8.0])
         self.assertEqual(self.v.marcadors, [2.0, 7.0, 8.0])
         tipus_csv = pipeline.llegeix_marcadors_tipus(self.sortida)
-        self.assertEqual(tipus_csv[2.0], "inici")
-        self.assertEqual(tipus_csv[8.0], "final")
+        self.assertEqual(tipus_csv[2.0], "inici_analisi")
+        self.assertEqual(tipus_csv[8.0], "final_analisi")
         for ruta in ("acords.csv", "estructura_ABC.csv", "mapa_tempo.csv"):
             self.assertTrue(os.path.isfile(os.path.join(self.sortida, ruta)))
         desti = os.path.join(self.td, "export")
@@ -4770,9 +4770,9 @@ class TestEdicioAudioVisor(unittest.TestCase):
             aplica_inici=True, aplica_final=False)
         self.v.aplica_quadratura_extrems(p_ini)
         self.assertEqual(self.v.marcadors, [2.0])
-        self.assertEqual(self.v.marcador_tipus[2.0], "inici")
+        self.assertEqual(self.v.marcador_tipus[2.0], "inici_analisi")
         self.assertEqual(self.v.llista_marcadors.rowCount(), 1)
-        self.assertEqual(self.v.llista_marcadors.item(0, 1).text(), "inici")
+        self.assertEqual(self.v.llista_marcadors.item(0, 1).text(), "inici_analisi")
         self.v.undo()
         self.assertEqual(self.v.marcadors, [])
         self.assertEqual(self.v.llista_marcadors.rowCount(), 0)
@@ -4781,9 +4781,9 @@ class TestEdicioAudioVisor(unittest.TestCase):
             aplica_final=True, t_final=4.0, n_fi=1)
         self.v.aplica_quadratura_extrems(p_fi)
         self.assertEqual(self.v.marcadors, [4.0])
-        self.assertEqual(self.v.marcador_tipus[4.0], "final")
+        self.assertEqual(self.v.marcador_tipus[4.0], "final_analisi")
         self.assertEqual(self.v.llista_marcadors.rowCount(), 1)
-        self.assertEqual(self.v.llista_marcadors.item(0, 1).text(), "final")
+        self.assertEqual(self.v.llista_marcadors.item(0, 1).text(), "final_analisi")
 
     def test_quadratura_final_talla_tram_i_marca_linici_de_la_cua(self):
         from app import audio_edit, mapa_tempo
@@ -4801,7 +4801,7 @@ class TestEdicioAudioVisor(unittest.TestCase):
         self.assertEqual([(t.ini, t.fi, t.n) for t in self.v.tempo_trams],
                          [(0.0, 4.0, 2.0), (4.0, 6.0, 1.0)])
         self.assertEqual(self.v.marcadors, [4.0])
-        self.assertEqual(self.v.marcador_tipus[4.0], "final")
+        self.assertEqual(self.v.marcador_tipus[4.0], "final_analisi")
 
     def test_quadratura_invalida_el_pcm_de_reproduccio(self):
         from app import audio_edit, mapa_tempo

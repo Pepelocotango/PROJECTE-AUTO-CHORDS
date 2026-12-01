@@ -1416,7 +1416,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             raise
 
     def _marca_extrems_quadratura(self, tr, pla):
-        """Afig «Inici»/«Final» i conserva els tipus dels marcadors existents."""
+        """Afig «Inici anàlisi»/«Final anàlisi» i conserva la resta."""
         from . import marcadors as M
         durada = float(tr["durada"])
         delta = float(pla.get("delta_ini", 0.0)) if pla.get("aplica_inici") else 0.0
@@ -1437,11 +1437,12 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                                                      "seccio"))
         extrems = []
         if pla.get("aplica_inici"):
-            extrems.append((float(pla.get("target_ini", 0.0)), "inici"))
+            extrems.append((float(pla.get("target_ini", 0.0)),
+                            "inici_analisi"))
         if pla.get("aplica_final"):
             extrems.append((float(pla.get("target_final_point",
                                           pla.get("target_fi", durada))),
-                            "final"))
+                            "final_analisi"))
         for pos, tip in extrems:
             pos = round(max(0.0, min(pos, durada)), 6)
             abans = list(tr["marcadors"])

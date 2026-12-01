@@ -3231,6 +3231,19 @@ class ExportPipelineTests(unittest.TestCase):
         self.assertTrue(M.es_tipus_valid("final_analisi"))
         self.assertFalse(M.es_tipus_valid("desconegut"))
 
+    def test_marcadors_inici_final_antics_es_migren(self):
+        import tempfile
+        from app import pipeline
+        with tempfile.TemporaryDirectory() as td:
+            ruta = os.path.join(td, "marcadors.csv")
+            with open(ruta, "w", encoding="utf-8") as f:
+                f.write("t_s,tipus,text\n"
+                        "1.000000,inici,\n"
+                        "2.000000,final,\n")
+            tipus = pipeline.llegeix_marcadors_tipus(td)
+            self.assertEqual(tipus[1.0], "inici_analisi")
+            self.assertEqual(tipus[2.0], "final_analisi")
+
     def test_onsets_loop_marca_nomes_els_onsets_del_rang(self):
         from app import analisi_ui
         app = app_main.QApplication.instance() or app_main.QApplication([])

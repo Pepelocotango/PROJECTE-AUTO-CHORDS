@@ -253,6 +253,9 @@ class FilTempoTrams(QThread):
                 min_beats_deriva=16, min_cobertura=0.95,
                 min_compassos=self._min_comp,
                 max_compassos=self._max_comp)
+            for _a in (rr.get("avisos") or ()):
+                if _a not in avisos:
+                    avisos.append(_a)
             return trams, avisos, rr
         t0, t1 = (self._rang_marcadors if self._rang_marcadors
                   else (0.0, self._durada))
@@ -287,6 +290,9 @@ class FilTempoTrams(QThread):
             min_beats_deriva=16, min_cobertura=0.95,
             min_compassos=self._min_comp,
             max_compassos=self._max_comp)
+        for _a in (rr.get("avisos") or ()):
+            if _a not in avisos:
+                avisos.append(_a)
         if avisos_c:
             avisos = list(avisos_c) + list(avisos)
         return trams, avisos, rr

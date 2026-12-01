@@ -20,7 +20,7 @@ SEPARACIO_MIN = 0.05
 
 #: Tipus admesos al projecte i al CSV de marcadors.
 TIPUS_VALIDS = (
-    "marcador", "compas", "seccio", "inici", "final",
+    "marcador", "compas", "seccio",
     "inici_analisi", "final_analisi",
 )
 TIPUS_ANALISI = ("inici_analisi", "final_analisi")

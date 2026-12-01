@@ -134,6 +134,29 @@ class TestClassificaTempo(unittest.TestCase):
         self.assertEqual(r["estat"], "ESTABLE")
         self.assertIsNone(r["diagnostic"]["e_bpm"])
 
+    def test_constant_amb_fase_local_no_es_rubato(self):
+        beats, db = _genera([(120, 64)])
+        # Un tram de 16 beats queda desplaçat 0,28 s, però el període
+        # interior continua sent 120 BPM: és un phase slip del tracker.
+        for i in range(120, 136):
+            beats[i] = round(beats[i] + 0.28, 9)
+        r = tempo.classifica_i_segmenta(beats, downbeats=db)
+        self.assertEqual(r["estat"], "ESTABLE")
+        self.assertEqual(r["k_tempo"], 1)
+        self.assertAlmostEqual(r["trams"][0][2], 120.0, places=3)
+        self.assertTrue(r["diagnostic"]["fase_local"])
+        self.assertLess(r["diagnostic"]["e_p95_s"], 0.06)
+        self.assertGreater(r["diagnostic"]["e_p95_original_s"], 0.06)
+
+    def test_fase_local_no_accepta_canvi_de_periodicitat(self):
+        beats, db = _genera([(120, 64)])
+        # El tram no està només desplaçat: el seus intervals són un 20%
+        # més llargs. Això pot ser un canvi de tempo, no un phase slip.
+        for i in range(120, 136):
+            beats[i] = round(beats[i] + 0.28 + 0.1 * (i - 120), 9)
+        r = tempo.classifica_i_segmenta(beats, downbeats=db)
+        self.assertNotEqual(r["estat"], "ESTABLE")
+
     def test_deriva_no_es_estable(self):
         beats, db = _genera_deriva()
         r = tempo.classifica_i_segmenta(beats, downbeats=db)

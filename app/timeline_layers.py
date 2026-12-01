@@ -1007,9 +1007,9 @@ class MarcadorsLayer(QGraphicsObject):
                 color = "#4da6e8"
             elif tipus == "marcador":
                 color = "#e8c04a"
-            elif tipus in ("inici", "inici_analisi"):
+            elif tipus == "inici_analisi":
                 color = "#7bd88f"
-            elif tipus in ("final", "final_analisi"):
+            elif tipus == "final_analisi":
                 color = "#ff9a6b"
             else:
                 color = MARCADOR_COLOR
@@ -1023,13 +1023,10 @@ class MarcadorsLayer(QGraphicsObject):
             painter.setPen(Qt.NoPen)
             painter.drawPolygon(QPolygonF([
                 QPointF(x, 0), QPointF(x + 7, 0), QPointF(x, 8)]))
-            if tipus in ("inici", "final", "inici_analisi",
-                         "final_analisi"):
+            if tipus in ("inici_analisi", "final_analisi"):
                 painter.setPen(QPen(QColor(color), 1))
                 painter.setFont(QFont("Sans Serif", 8, QFont.Bold))
                 etiqueta = {
-                    "inici": "Inici",
-                    "final": "Final",
                     "inici_analisi": "Inici anàlisi",
                     "final_analisi": "Final anàlisi",
                 }[tipus]
@@ -1037,8 +1034,7 @@ class MarcadorsLayer(QGraphicsObject):
             if text:
                 painter.setPen(QPen(QColor(color), 1))
                 painter.setFont(QFont("Sans Serif", 8))
-                y = 20 if tipus in ("inici", "final", "inici_analisi",
-                                    "final_analisi") else 11
+                y = 20 if tipus in ("inici_analisi", "final_analisi") else 11
                 fm = painter.fontMetrics()
                 painter.drawText(
                     QPointF(x + 9, y),

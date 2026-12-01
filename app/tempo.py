@@ -1716,6 +1716,100 @@ def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
         return {"estat": "ESTABLE", "k_tempo": 1,
                 "trams": [(t0, t1, float(st["bpm"]))],
                 "diagnostic": diag, "motiu": ""}
+
+    # Fallback per a un BPM constant amb un tram LOCAL de fase desplaçada.
+    # Un beat tracker pot perdre la fase durant uns segons (fill, break,
+    # respiració) sense que canvie el tempo. Si els intervals del tram
+    # desplaçat continuen sent els mateixos, no és un canvi de tempo: és un
+    # error de fase. Reajustem només eixe tram i tornem a validar el model
+    # constant amb els beats en fase. No s'accepta si el tram canvia de
+    # periodicitat (possible tempo variable real) ni si la cobertura és baixa.
+    def _constant_fase_local():
+        if tol <= 0 or st is None:
+            return None
+        n = len(bts)
+        if n < 8:
+            return None
+        _rr = st.get("residus")
+        rr = np.asarray(() if _rr is None else _rr, dtype=float)
+        if rr.size != n:
+            return None
+        ab = np.abs(rr)
+        bad = ab > tol
+        inliers = int(np.sum(~bad))
+        cobertura = inliers / float(n)
+        if cobertura < 0.70:
+            return None
+        grupos = []
+        i = 0
+        while i < n:
+            if not bad[i]:
+                i += 1
+                continue
+            j = i + 1
+            while j < n and bad[j]:
+                j += 1
+            grupos.append((i, j))
+            i = j
+        if not grupos:
+            return None
+        # Un detector pot tindre diversos micro-forats i un o dos trams de
+        # fase desplaçada. No exigim un únic grup: exigim que la majoria de
+        # beats casen i que cap tram llarg haja canviat de periodicitat.
+        deriva_bpm = st.get("e_bpm")
+        if deriva_bpm is not None and float(deriva_bpm) > 1.5:
+            return None
+        p_global = 60.0 * qper / float(st["bpm"])
+        fase = []
+        for i, j in grupos:
+            if j - i > max(3, int(0.25 * n)):
+                return None
+            # Només els trams llargs poden amagar un canvi de tempo real.
+            # Els micro-grups (1–4 beats) solen ser jitter/forats del tracker.
+            if j - i >= max(5, int(0.05 * n)):
+                f = _ajusta_periode_beats(bts[i:j])
+                if f is None:
+                    return None
+                p_local = float(f[0])
+                if p_global <= 0 or abs(p_local - p_global) / p_global > 0.02:
+                    # El tram no té la mateixa periodicitat: no és fase.
+                    return None
+            fase.append((bts[i], bts[j - 1],
+                         float(np.median(rr[i:j]))))
+        buenos = [bts[k] for k in range(n) if not bad[k]]
+        st_in = _stats(buenos)
+        if st_in is None:
+            return None
+        out = dict(diag)
+        out.update({
+            "e_max_s": st_in["e_max_s"],
+            "e_p95_s": st_in["e_p95_s"],
+            "e_final_s": st_in["e_final_s"],
+            "e_bpm": st_in["e_bpm"],
+            "cobertura": st_in["cobertura"],
+            "n_beats": n,
+            "n_inliers": inliers,
+            "n_outliers": n - inliers,
+            "cobertura_original": cobertura,
+            "e_p95_original_s": float(st["e_p95_s"]),
+            "e_max_original_s": float(st["e_max_s"]),
+            "fase_local": fase,
+            "motiu": "",
+        })
+        avis = [
+            f"v2: BPM constant amb {n - inliers} beats fora de fase "
+            f"({100.0 * (n - inliers) / n:.1f}%); s'ignoren per a la graella"
+        ]
+        return {
+            "estat": "ESTABLE", "k_tempo": 1,
+            "trams": [(t0, t1, float(st_in["bpm"]))],
+            "diagnostic": out, "motiu": "", "avisos": avis,
+        }
+
+    robust = _constant_fase_local()
+    if robust is not None:
+        return robust
+
     if not cuts or len(cuts) < 2:
         motiu = "sense prou línies de compàs per segmentar"
         diag["motiu"] = motiu

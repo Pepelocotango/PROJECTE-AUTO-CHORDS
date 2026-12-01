@@ -30,6 +30,15 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   model intacte.
 - La unitat de pols de la graella editada es conserva en construir el mapa;
   el canvi de compàs des del beat és una sola operació de desfer.
+- Els botons **Ajusta inici WAV** i **Ajusta final WAV** creen ara
+  directament `inici_analisi`/`final_analisi`; només hi ha un tipus de
+  marcador per a l'inici i un per al final. Els projectes antics amb
+  `inici`/`final` es migren en llegir-los.
+- **v2 robust per a fase local:** si un tram de beats està desplaçat però els
+  seus intervals continuen sent els mateixos (phase slip del tracker), el
+  classificador no el converteix en `RUBATO K=0`: ignora eixe tram per a la
+  graella, valida el BPM constant amb la resta i avisa amb la cobertura
+  original. Si el tram canvia de periodicitat, continua rebutjant-lo.
 - La **Guia ràpida** passa a ser un **assistent modeless de 6 passos**:
   àudio/referències → graella de beats → inici/final → correcció de beats i
   compàs → proposta de mapa → revisió/desar/exportar. Els botons deleguen en

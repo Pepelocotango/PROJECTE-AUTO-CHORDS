@@ -60,8 +60,11 @@ def _escriu_marcadors(f, marques):
                     str(text or "")))
 
 
-TIPUS_MARCADOR = ("compas", "seccio", "marcador", "inici", "final",
+TIPUS_MARCADOR = ("compas", "seccio", "marcador",
                   "inici_analisi", "final_analisi")
+# Els projectes antics podien desar `inici`/`final` des de la quadratura.
+# Es migren en llegir: només hi ha un tipus d'inici i un de final.
+TIPUS_MARCADOR_ALIAS = {"inici": "inici_analisi", "final": "final_analisi"}
 
 
 def _files_marcadors(carpeta):
@@ -104,6 +107,7 @@ def llegeix_marcadors_tipus(carpeta):
     for parts in _files_marcadors(carpeta):
         t = float(parts[0])
         tipus = parts[1].strip() if len(parts) > 1 else "seccio"
+        tipus = TIPUS_MARCADOR_ALIAS.get(tipus, tipus)
         if tipus not in TIPUS_MARCADOR:
             tipus = "marcador"
         out[round(t, 6)] = tipus
