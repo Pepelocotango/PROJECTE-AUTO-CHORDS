@@ -569,7 +569,7 @@ toquen. El mínim és 0,5 s.
 Les opcions es **recorden** a `opcions_detecta.json` (gitignored).
 
 **«Detecta el tempo per trams»** arranca amb **Auto + Classificador v2**:
-sensibilitat **50**, marge **60 ms**, mínim **2** i màxim **32 compassos**.
+sensibilitat **50**, marge **80 ms**, mínim **2** i màxim **32 compassos**.
 La unitat de pols és la per defecte del compàs; l'abast és tota la cançó
 (o el clip seleccionat si n'hi ha un). «Nova mesura cada» 62 i «Fusió»
 0,500 % només s'apliquen si es canvia a un mode de graella.

@@ -161,18 +161,34 @@ class FilTempoTrams(QThread):
             return "nostre", True
         return "qm", False
 
-    def _detecta_beats_motor(self, motor, unit):
+    def _detecta_beats_motor(self, motor, unit, rang=None, num=None,
+                             den=None, bpm_hint=None):
         """Detecta beats amb un motor/unitat concrets (per a l'auto).
 
-        Si el cridador ha passat una graella de beats vigent (detectada i
-        possiblement editada), no es detecta res: es retorna eixa graella tal
-        qual perquè el mapa es construïsca sobre les correccions de l'usuari.
+        Si el cridador ha passat una graella de beats vigent i la unitat
+        coincidix, no es detecta res: es retorna eixa graella (retallada al
+        rang si cal). Si la unitat no coincidix, es detecta per a la regió.
         """
-        if self._beats_fixos is not None:
+        saved_unit = self._beats_unit or self._beat_unit
+        if self._beats_fixos is not None and unit == saved_unit:
+            bts = list(self._beats_fixos)
+            dbs = list(self._downbeats_fixos or ())
+            if rang is not None:
+                ini, fi = float(rang[0]), float(rang[1])
+                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
+                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
+            elif self._rang is not None:
+                ini, fi = float(self._rang[0]), float(self._rang[1])
+                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
+                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
+            elif self._rang_marcadors is not None:
+                ini, fi = self._rang_marcadors
+                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
+                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
             return {
                 "motor": "manual" if self._motor == "auto" else motor,
-                "beats": list(self._beats_fixos),
-                "downbeats": list(self._downbeats_fixos or ()),
+                "beats": bts,
+                "downbeats": dbs,
                 "bpm": self._bpm_hint,
             }
         if motor == "qm_beats":
@@ -183,10 +199,15 @@ class FilTempoTrams(QThread):
             motor_real, nomes = "qm", False
         kw = dict(
             motor=motor_real, sensibilitat=self._sens,
-            bpb=self._num, den=self._den, bpm_hint=self._bpm_hint,
+            bpb=self._num if num is None else int(num),
+            den=self._den if den is None else int(den),
+            bpm_hint=self._bpm_hint if bpm_hint is None else bpm_hint,
             bpm_min=self._min, bpm_max=self._max, preferit=self._pref,
             beat_unit=unit, log=self.log, nomes_beats=nomes,
         )
+        if rang is not None:
+            ini, fi = float(rang[0]), float(rang[1])
+            return beats_mod.detecta_rang(self._wav, ini, fi, **kw)
         if self._rang is not None:
             ini, fi = float(self._rang[0]), float(self._rang[1])
             return beats_mod.detecta_rang(self._wav, ini, fi, **kw)
@@ -297,8 +318,152 @@ class FilTempoTrams(QThread):
             avisos = list(avisos_c) + list(avisos)
         return trams, avisos, rr
 
+    def _cal_per_regio(self):
+        """Cal detectar per regió? Quan canvia la unitat de pols o la graella
+        desada no és compatible amb tots els compassos de l'usuari."""
+        if not self._meter_regions:
+            return False
+        unitats = {reg[4] for reg in self._meter_regions}
+        if len(unitats) > 1:
+            return True
+        if self._beats_fixos is not None and self._beats_unit:
+            return not tempo.unitat_compatible_regions(
+                self._meter_regions, self._beats_unit)
+        return False
+
+    def _mapa_v2_regio(self, bts, dbs, unit, ini, fi, num, den, es_ultim):
+        """Mapa v2 d'una regió, amb temps locals i retorn absoluts."""
+        ini = float(ini)
+        fi = float(fi)
+        loc_b = [float(t) - ini for t in bts
+                 if ini - 1e-6 <= float(t) <= fi + 1e-6]
+        loc_d = [float(t) - ini for t in dbs
+                 if ini - 1e-6 <= float(t) <= fi + 1e-6]
+        trams_loc, avisos = pipeline.mapa_tempo_v2(
+            loc_b, fi - ini, num=int(num), den=int(den),
+            beat_unit=unit, downbeats=loc_d, t0=0.0, t1=fi - ini,
+            tolerancia_ms=self._tol_ms,
+            min_compassos=self._min_comp,
+            max_compassos=self._max_comp,
+            permet_ultim_fraccionari=bool(es_ultim))
+        trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
+                 for (a, b, bpm, n, d) in trams_loc]
+        return trams, avisos
+
+    def _fallback_regio(self, bts, dbs, unit, ini, fi, num, den, es_ultim):
+        """Fallback encaixat a beats per a una regió que v2 no ha resolt."""
+        ini = float(ini)
+        fi = float(fi)
+        loc_b = [float(t) - ini for t in bts
+                 if ini - 1e-6 <= float(t) <= fi + 1e-6]
+        loc_d = [float(t) - ini for t in dbs
+                 if ini - 1e-6 <= float(t) <= fi + 1e-6]
+        trams_loc, avisos = pipeline.mapa_tempo_de_beats(
+            loc_b, fi - ini, num=int(num), den=int(den),
+            cada_compassos=4, tolerancia=0.005, beat_unit=unit,
+            permet_ultim_fraccionari=bool(es_ultim), encaix=True,
+            tolerancia_ms=self._tol_ms,
+            min_compassos=self._min_comp,
+            max_compassos=self._max_comp, downbeats=loc_d)
+        trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
+                 for (a, b, bpm, n, d) in trams_loc]
+        return trams, avisos
+
+    def _mapa_per_regio(self, motor):
+        """Detecta cada regió de compàs amb la seua unitat i la seua graella."""
+        trams = []
+        beats = []
+        downbeats = []
+        avisos = []
+        regions = list(self._meter_regions)
+        for i, reg in enumerate(regions):
+            if self._cancelat:
+                return None
+            ini, fi, num, den, unit, _agr = reg
+            if float(fi) - float(ini) <= 1e-6:
+                continue
+            det = self._detecta_beats_motor(
+                motor, unit, rang=(float(ini), float(fi)),
+                num=int(num), den=int(den))
+            bts = [float(t) for t in (det.get("beats") or ())]
+            dbs = [float(t) for t in (det.get("downbeats") or ())]
+            es_ultim = bool(self._es_ultim and i == len(regions) - 1)
+            tr, av = self._mapa_v2_regio(
+                bts, dbs, unit, ini, fi, num, den, es_ultim)
+            if not tr:
+                self.log(f"v2 regió {ini:.3f}–{fi:.3f}: fallback encaix")
+                tr, av = self._fallback_regio(
+                    bts, dbs, unit, ini, fi, num, den, es_ultim)
+            if not tr:
+                self.log(f"v2 regió {ini:.3f}–{fi:.3f}: sense mapa")
+                return None
+            trams.extend(tr)
+            beats.extend(bts)
+            downbeats.extend(dbs)
+            avisos.extend(av)
+        if not trams:
+            return None
+        return {
+            "trams": trams,
+            "beats": sorted(set(round(t, 9) for t in beats)),
+            "downbeats": sorted(set(round(t, 9) for t in downbeats)),
+            "bpm_base": (trams[0][2] if trams else None),
+            "motor": motor,
+            "beat_unit": self._beat_unit,
+            "mode": "v2",
+            "sensibilitat": self._sens,
+            "avisos": avisos,
+        }
+
+    def _auto_v2_per_regio(self):
+        """Prova motors per a mapes amb canvi d'unitat de compàs."""
+        for motor in ("qm", "qm_beats", "nostre"):
+            res = self._mapa_per_regio(motor)
+            if res is not None:
+                return res
+        return None
+
+    def _fallback_global(self, bts, dbs):
+        """Últim recurs: encaix global a beats si v2 no ha generat mapa."""
+        if self._rang is not None:
+            t0, t1 = float(self._rang[0]), float(self._rang[1])
+        elif self._rang_marcadors is not None:
+            t0, t1 = self._rang_marcadors
+        else:
+            t0, t1 = 0.0, self._durada
+        loc_b = [float(t) - t0 for t in bts if t0 - 1e-6 <= t <= t1 + 1e-6]
+        loc_d = [float(t) - t0 for t in dbs if t0 - 1e-6 <= t <= t1 + 1e-6]
+        if len(loc_b) < 3:
+            return None
+        trams_loc, avisos = pipeline.mapa_tempo_de_beats(
+            loc_b, t1 - t0, num=self._num, den=self._den,
+            cada_compassos=4, tolerancia=0.005,
+            beat_unit=self._beat_unit,
+            permet_ultim_fraccionari=True, encaix=True,
+            tolerancia_ms=self._tol_ms,
+            min_compassos=self._min_comp,
+            max_compassos=self._max_comp, downbeats=loc_d)
+        trams = [(float(a) + t0, float(b) + t0, bpm, n, d)
+                 for (a, b, bpm, n, d) in trams_loc]
+        if not trams:
+            return None
+        return {
+            "trams": trams,
+            "beats": list(bts),
+            "downbeats": list(dbs),
+            "bpm_base": trams[0][2],
+            "motor": self._motor,
+            "beat_unit": self._beat_unit,
+            "mode": "encaix",
+            "sensibilitat": self._sens,
+            "avisos": list(avisos),
+        }
+
     def _auto_v2(self):
         """Prova motors/unitats i torna la millor combinació v2."""
+        if self._cal_per_regio():
+            self.log("auto: canvi d'unitat de compàs; detecte per regió")
+            return self._auto_v2_per_regio()
         best_score = None
         best_res = None
         unitats = ([self._beats_unit]
@@ -385,11 +550,31 @@ class FilTempoTrams(QThread):
                     return
                 if auto is not None:
                     res.update(auto)
+                    for aviso in auto.get("avisos") or ():
+                        self.log(f"auto: {aviso}")
                 else:
-                    self.log("auto: cap combinació v2 vàlida")
+                    self.log("auto: cap combinació v2 vàlida; proves encaix")
+                    det = self._detecta_beats()
+                    bts = [float(t) for t in (det.get("beats") or ())]
+                    dbs = [float(t) for t in (det.get("downbeats") or ())]
+                    fb = self._fallback_global(bts, dbs)
+                    if fb is not None:
+                        res.update(fb)
+                        self.log("auto: fallback encaix aplicat")
+                    else:
+                        self.log("auto: tampoc hi ha fallback encaix")
                 self.feta.emit(res)
                 return
             if self._motor:
+                if self._mode == "v2" and self._cal_per_regio():
+                    per_regio = self._mapa_per_regio(self._motor)
+                    if per_regio is not None:
+                        res.update(per_regio)
+                        for aviso in per_regio.get("avisos") or ():
+                            self.log(f"mapa: {aviso}")
+                        self.feta.emit(res)
+                        return
+                    self.log("v2: el mapa per regió no ha donat cap resultat")
                 det = self._detecta_beats()
                 if self._cancelat:
                     self.cancelat.emit()
@@ -429,6 +614,16 @@ class FilTempoTrams(QThread):
                             permet_ultim_fraccionari=True,
                             meter_regions=self._meter_regions,
                             lead_in=self._lead_in)
+                    if not trams:
+                        self.log("v2: sense mapa; proves fallback encaix")
+                        fb = self._fallback_global(bts, dbs)
+                        if fb is not None:
+                            res.update(fb)
+                            for aviso in fb.get("avisos") or ():
+                                self.log(f"mapa: {aviso}")
+                            self.log("v2: fallback encaix aplicat")
+                            self.feta.emit(res)
+                            return
                 elif self._rang is not None:
                     ini, fi = float(self._rang[0]), float(self._rang[1])
                     bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]

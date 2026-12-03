@@ -106,13 +106,18 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 ### Canviat — Default de «Detecta el tempo per trams»: Auto + v2 (2026-12-01)
 - El diàleg arranca amb **Auto + Classificador v2** per a qualsevol cançó
   (també amb un sol tram): motor **Auto**, mode **v2**, sensibilitat **50**,
-  marge **60 ms**, mínim **2** i màxim **32 compassos**.
+  marge **80 ms**, mínim **2** i màxim **32 compassos**.
 - «Nova mesura cada» (**62**) i «Fusió» (**0,500 %**) queden com a valors
   de reserva per si l'usuari canvia a un mode de graella; en v2 no
   s'apliquen.
 - La unitat de pols continua sent la per defecte del compàs (6/8 → negra
   amb punt) i l'abast per defecte és tota la cançó; si hi ha un clip
   seleccionat, el diàleg oferix re-segmentar només eixe clip.
+- Quan el mapa de compàs de l'usuari té **diverses unitats**, la detecció
+  es fa **per regió** amb la unitat de cada regió; si `v2` no resol una
+  regió, s'usa **encaix** en eixa regió.
+- Si `v2` no genera cap mapa, l'app prova un **fallback encaix global**
+  abans de deixar el resultat buit.
 - És un **punt de partida robust**, no una garantia per a qualsevol
   material: els casos amb canvi de compàs o cua half-time poden requerir
   correcció manual.

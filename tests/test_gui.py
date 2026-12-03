@@ -6301,7 +6301,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        # Defecte robust per a tot el corpus: Auto + v2, marge 60 ms,
+        # Defecte robust per a tot el corpus: Auto + v2, marge 80 ms,
         # cada 62 i fusió 0,500 % (la resta de paràmetres no s'usa en v2).
         self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra")
@@ -6310,7 +6310,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
         self.assertEqual(d.mode(), "v2")
         self.assertEqual(d.sp_tol.value(), 500)
-        self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
+        self.assertAlmostEqual(d.tolerancia_ms(), 80.0)
         self.assertEqual(d.min_compassos(), 2)
         self.assertGreaterEqual(d.max_compassos(), d.min_compassos())
         self.assertIn("180.00", d.lb_info.text())
@@ -6454,7 +6454,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.mode(), "v2")
         self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra_punt")
-        self.assertAlmostEqual(d.tolerancia_ms(), 60.0)
+        self.assertAlmostEqual(d.tolerancia_ms(), 80.0)
         self.assertEqual(d.sp_tol.value(), 500)
         d.deleteLater()
 
@@ -7099,6 +7099,80 @@ class TestTempoPerTramsGui(unittest.TestCase):
         try:
             self.assertEqual(vist.get("beats"), [2.0, 2.5, 3.0, 3.5])
             self.assertFalse(cridats)
+        finally:
+            fil.wait(500)
+
+    def test_fil_v2_per_regio_quan_canvia_la_unitat(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def __init__(self, beats, downbeats, bpm):
+                self._d = {"beats": beats, "downbeats": downbeats,
+                           "bpm": bpm}
+
+            def get(self, k, default=None):
+                return self._d.get(k, default)
+
+        def _detecta_rang(wav, ini, fi, **kw):
+            cridats.append((float(ini), float(fi), kw.get("beat_unit")))
+            if kw.get("beat_unit") == "negra_punt":
+                return _Det([0.0, 0.5, 1.0, 1.5], [0.0, 3.0], 120.0)
+            return _Det([10.0, 10.5, 11.0, 11.5], [10.0, 14.0], 120.0)
+
+        def _mapa(beats, durada, **kw):
+            return ([(0.0, float(durada), 120.0, int(kw["num"]),
+                      int(kw["den"]))], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 62, 0.005, motor="auto",
+            beat_unit="negra_punt", mode="v2",
+            tolerancia_ms=80.0, min_compassos=2, max_compassos=32,
+            meter_regions=[(0.0, 10.0, 6, 8, "negra_punt", ""),
+                           (10.0, 20.0, 4, 4, "negra", "")])
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          side_effect=_detecta_rang),                 patch.object(feines.pipeline, "mapa_tempo_v2",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(cridats, [
+                (0.0, 10.0, "negra_punt"), (10.0, 20.0, "negra")])
+            self.assertEqual(
+                [(round(float(t[0]), 3), round(float(t[1]), 3))
+                 for t in vist.get("trams", [])],
+                [(0.0, 10.0), (10.0, 20.0)])
+            self.assertTrue(vist.get("beats"))
+        finally:
+            fil.wait(500)
+
+    def test_fil_v2_fallback_encaix_si_no_hi_ha_mapa(self):
+        from app import feines
+        vist = {}
+
+        class _Det:
+            def get(self, k, default=None):
+                return {"beats": [0.0, 0.5, 1.0, 1.5],
+                        "downbeats": [0.0, 1.0],
+                        "bpm": 120.0}.get(k, default)
+
+        def _encaix(beats, durada, **kw):
+            return ([(0.0, float(durada), 120.0, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 62, 0.005, motor="auto",
+            beat_unit="negra", mode="v2", tolerancia_ms=80.0,
+            min_compassos=2, max_compassos=32)
+        with patch.object(feines.FilTempoTrams, "_auto_v2",
+                          return_value=None),                 patch.object(feines.beats_mod, "detecta",
+                             return_value=_Det()),                 patch.object(feines.pipeline, "mapa_tempo_de_beats",
+                             side_effect=_encaix):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(vist.get("mode"), "encaix")
+            self.assertEqual(len(vist.get("trams", [])), 1)
         finally:
             fil.wait(500)
 

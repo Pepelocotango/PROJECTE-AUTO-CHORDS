@@ -17,7 +17,7 @@ DEFECTES_DETECCIO = {
     "motor": "auto",
     "mode": "v2",
     "sensibilitat": 50,
-    "tolerancia_ms": 60.0,
+    "tolerancia_ms": 80.0,
     "min_compassos": 2,
     "max_compassos": 32,
 }
@@ -105,7 +105,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             "fa la mateixa graella però ajusta el BPM de cada tram per "
             "minimax als beats detectats. «Classificador v2» (per defecte) "
             "prova un sol BPM i només parteix si el p95 dels residus ho "
-            "exigeix; usa els marcadors d'inici/final i 40–60 ms.")
+            "exigeix; usa els marcadors d'inici/final i fins a 80 ms.")
         form.addRow("Mode:", self.cb_mode)
 
         self.sp_eps = QSlider(Qt.Horizontal)
@@ -113,7 +113,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.sp_eps.setValue(int(DEFECTES_DETECCIO["tolerancia_ms"]))
         self.sp_eps.setToolTip(
             "Deriva màxima permesa dins d'un tram (adaptatiu) o marge del "
-            "classificador v2. Per defecte 60 ms en v2.")
+            "classificador v2. Per defecte 80 ms en v2.")
         self.lb_eps = QLabel(
             f"{int(DEFECTES_DETECCIO['tolerancia_ms'])} ms")
         self.sp_eps.valueChanged.connect(
@@ -252,7 +252,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         self.fila_cada.setEnabled(not adapt and not v2)
         self.fila_tol.setEnabled(not adapt and not v2)
         if v2 and self.sp_eps.value() == 25:
-            self.sp_eps.setValue(60)
+            self.sp_eps.setValue(80)
         if adapt:
             self.lb_mode_ajuda.setText(
                 "S'usen: deriva màxima i mínim/màxim de compassos. "
@@ -260,7 +260,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
         elif v2:
             self.lb_mode_ajuda.setText(
                 "Classificador v2: p95 de residus i cobertura; parteix només "
-                "si cal. Usa inici/final d'anàlisi. 40–60 ms; «Nova mesura» "
+                "si cal. Usa inici/final d'anàlisi. 80 ms; «Nova mesura» "
                 "i «Fusió» no s'apliquen.")
         elif mode == "encaix":
             self.lb_mode_ajuda.setText(
