@@ -103,6 +103,13 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   aplicat» o «cancel·lada»). El cancel és cooperatiu: deixa acabar el pas de
   Vamp actual i després atura el fil; la X equival a cancel·lar.
 
+### Afegit — Gràfic de canvis de BPM (2026-12-01)
+- Nou `GraficBpm` davall del timeline: esglaó per tram del `mapa_tempo`,
+  alineat amb el zoom/pan i amb etiqueta `BPM · unitat` de cada tram.
+- Botó **Gràfic BPM** a la barra de treball per mostrar-lo o amagar-lo; és
+  només vista i no modifica el model, els CSV ni l'exportació.
+- Clic o arrossegament al gràfic salta al temps corresponent.
+
 ### Canviat — Guia ràpida adaptada al flux de mapa de temps (2026-12-01)
 - La guia passa a explicar el flux complet: BPM orientatiu, inici/final,
   graella de beats, **canvis de compàs i unitat**, proposta de mapa i revisió.

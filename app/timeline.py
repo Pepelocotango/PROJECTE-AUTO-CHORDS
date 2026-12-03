@@ -115,6 +115,9 @@ class TimelineView(QGraphicsView):
     """
 
     positionChanged = pyqtSignal(float)
+    # Rang visible (esquerra, dreta) en segons: el fan servir widgets
+    # sincronitzats amb el timeline (p. ex. el gràfic de BPM).
+    viewRangeChanged = pyqtSignal(float, float)
     clipSelected = pyqtSignal(str, int)   # ('chord'|'section', index)
     editStarted = pyqtSignal()            # inici d'un gest d'edicio (undo)
     editFinished = pyqtSignal()           # fi d'un drag (cal persistir)
@@ -557,6 +560,10 @@ class TimelineView(QGraphicsView):
     def zoom_to(self, left: float, right: float) -> None:
         self._set_view_range(max(0.0, left), min(self._durada, right))
 
+    def rang_visible(self):
+        """Rang de temps visible `(esquerra, dreta)` en segons."""
+        return self._view_left, self._view_right
+
     # -- mètodes interns ------------------------------------------------------
     def _zoom_at(self, factor: float) -> None:
         l, r = self._view_left, self._view_right
@@ -622,6 +629,7 @@ class TimelineView(QGraphicsView):
         self._scene.setSceneRect(0, 0, wv, self._total_h)
         self._update_guide_line()
         self._actualitza_nanses_audio()
+        self.viewRangeChanged.emit(self._view_left, self._view_right)
 
     def _temps_a_x(self, t):
         return geo.time_to_x(t, self._view_left, self._x_offset, self._pps)

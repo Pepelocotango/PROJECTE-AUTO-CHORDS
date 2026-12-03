@@ -52,6 +52,7 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 |-----|-----------------|-----------------|-------|
 | ⓪ | `Finestra` | finestra principal | `QMainWindow` |
 | — | `self.b_guia` | **Guia ràpida** (commutador): mostra o amaga el dock **Guia de tempo**. El panell té 6 targetes en l'ordre del flux: **àudio/BPM orientatiu → inici/final → graella de beats → canvis de compàs i unitat → proposta de mapa (Auto + v2) → revisió/desar/exportar**. El **pas recomanat** es recalcula segons l'estat (àudio, rang, beats, mapa) i es destaca; els botons deleguen en les accions existents, inclòs **Marca canvi de compàs**. No és un diàleg ni una finestra emergent. Sense WAV, desactivat | `QPushButton` (checkable) |
+| — | `self.b_grafic_bpm` | **Gràfic BPM** (commutador): mostra o amaga el `GraficBpm` davall del timeline. És només vista; no toca el model ni els CSV. Actiu per defecte en obrir un visor, desactivat sense WAV | `QPushButton` (checkable) |
 | — | `self.panell_guia` · `self.dock_guia` | **Guia de tempo** (panell integrat): `PanellGuiaRapida` dins d'un `QDockWidget` a la dreta, **no flotant**; es pot moure a esquerra/dreta o tancar amb la X. L'estat del dock es guarda amb la resta de la finestra; en obrir-se salta al pas recomanat | `PanellGuiaRapida` en `QDockWidget` |
 | — | `self.b_lock_bpm` · `self.b_lock_n` · `self.b_lock_compas` | **Candaus del mapa de tempo** (icona oberta/tancada): bloquegen globalment els canvis de **BPM intern**, **N de compassos** i **x/x**. Són independents, comencen desactivats, no es guarden entre sessions i **no permeten més de dos actius**. Les anàlisis automàtiques poden executar-se; si l’usuari confirma una aplicació, els candaus es respecten. Les operacions que canviarien un camp bloquejat es rebutgen senceres | `QPushButton` (checkable) ×3 |
 | — | `self.b_audio_ini` · `self.b_audio_fi` | **Ajusta inici WAV** · **Ajusta final WAV**: obrin `DialegQuadratura` ja enfocat a l'inici o al final. No apliquen res sense confirmar. Sense WAV, desactivats | `QPushButton` |
@@ -278,6 +279,11 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 │  ⑧  BANDA LOOP A/B        rectangle taronja                            │
 │  ⑨  GUIA DE SNAP          línia que apareix en arrossegar               │
 ├────────────────────────────────────────────────────────────────────────┤
+│  GraficBpm (opcional)     esglaó de canvis de BPM · 82 px               │
+│      ┌100 BPM · Negra────────┐                                         │
+│      │         └──90 BPM · Negra──────────────┐                         │
+│      └────────────────────────────────────────┘                         │
+├────────────────────────────────────────────────────────────────────────┤
 │  ⑫  FRANJA EDITOR (ed_*)  edició directa del clip seleccionat:         │
 │      acord/secció: [Nom▢] [Família▢] [Inici (s)▢] [≈ ▢] [Aplica]│
 │      tempo: [BPM▢][[]][->][x2][/2] [Compàs▢][[]][->] [Agrupació▢][Aplica] [N▢][[]][->] [Rol] [Ini(c)▢] [Fi(c)▢] [Aplica tot] [Ajusta]│
@@ -311,6 +317,7 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 | ⑧ | `self._loop_item` | **banda de loop** A/B (arrossegable: vores mouen A/B, cos mou el loop sencer) | `QGraphicsRectItem` |
 | ⑨ | `self._snap_guide` | **guia de snap** | `QGraphicsLineItem` |
 | — | `TimelineView` | tot el bloc ①–⑨ | `QGraphicsView` |
+| — | `GraficBpm` / `self.grafic_bpm` | **gràfic de canvis de BPM** (esglaó per tram, etiqueta `BPM · unitat`), davall del timeline i sincronitzat amb el zoom/pan; opcional amb el botó **Gràfic BPM** | `QWidget` |
 | ⑩ | `self.llista_ac` | **llista d'acords** | `QListWidget` |
 | ⑪ | `self.llista_ab` | **llista de seccions (ABC)** | `QListWidget` |
 | ⑫ | `ed_gran` · `ed_nom` · `ed_fam` · `ed_agr` · `ed_n` · `ed_rol_lbl` · `ed_ini` · `ed_cb` · `ed_aplica` · `ed_bpm_fix` · `ed_bpm_aplica` · `ed_bpm_x2` · `ed_bpm_div2` · `ed_compas_fix` · `ed_compas_aplica` · `ed_n_fix` · `ed_n_aplica` · `ed_agr_aplica` | **franja Editor** (acord/secció: nom/família/inici; **tempo: BPM + compàs + agrupació + N + rol derivat + Ini (c) + Fi (c)**). BPM, Compàs i N tenen **`[]`** (recalc fix) i **`->`** (recalc mòbil); BPM també té **`x2`/`/2`** amb recalc fix; Agrupació té un sol **Aplica**; els compassos irregulars mostren suggeriments d'agrupació | `QLabel`/`QLineEdit`/`QPushButton` |
@@ -349,6 +356,7 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 | **Botó dret llista ⑮** / **Del** | elimina el marcador seleccionat |
 | **Franja inferior (sota els carrils) — línia de marcador** | `hover` = ↔ · arrossegar → **mou el marcador humà** amb el **snap actiu** (graella, marcadors, onsets o QM), conservant-ne el **tipus**; no toca acords, seccions ni el mapa de tempo i és una sola acció de desfer |
 | **Zona buida ② + botó dret** | **pan** (desplaçar la vista) |
+| **Gràfic BPM** | clic o arrossegament → **salta** a eixe temps (mateix rang visible que el timeline) |
 | **Botó dret SOBRE un clip** | **selecciona** el clip i obri el **menú contextual** — **el mateix joc a les 3 pistes** (regla #11): **Afegeix acord/secció aquí** · Duplica · Elimina · Reanomena · Parteix l'acord/la secció… · Partir per la meitat · **Parteix a la selecció A–B** (només amb loop marcat) · Retalla · Copia · Enganxa |
 | **Pista de tempo ③ — clic** | **selecciona** el tram de tempo/compàs i hi posa el cursor **exactament al seu inici** (paritat amb els clips ④⑤; sense snap, perquè les fronteres del mapa poden ser lliures) |
 | **Pista de tempo ③ — doble-clic** | **inspector del clip de tempo** (`_on_tempo_edit`). Dues zones: esquerra amb **Mode de recalcul** (**fix**: no mou fronteres; **mòbil**: mou la fi i recalcula el veí dret, desactivat a l'últim clip), **Mètrica i candaus** (**BPM**, **Compàs** i **N**, amb candaus independents i màxim dos), botons **Aplica BPM / Aplica compàs / Aplica N** (Aplica BPM usa el compàs escrit com a objectiu; si no dona N enter, rebutja), **Operacions mètriques** (**+1**, **−1**, **×2**, **÷2**), **Unitat de pols** i **Rubato**; a la dreta, la **Informació del clip** (només lectura). Les accions s'apliquen immediatament amb un sol desfer; **Tanca** no aplica res més. Les operacions mètriques mantenen el compàs i els segons, canvien N i BPM, i respecten el `N` fraccionari de l'últim clip. El cos d'un tram interior mou el bloc sencer; les vores interiors continuen redimensionant una frontera. |

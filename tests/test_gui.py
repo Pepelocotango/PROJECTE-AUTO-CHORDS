@@ -70,6 +70,7 @@ from app import timeline_items
 from app import tempo_map as tm
 from app.visor_tempo import TempoMixin
 from app import timeline_layers as L
+from app.grafic_bpm import GraficBpm
 from app.timeline_base import LOOP_GRAB_PX, loop_after_drag
 import random
 from PyQt5.QtWidgets import QInputDialog
@@ -2532,6 +2533,10 @@ class EsquemaUiDocTests(unittest.TestCase):
         self.assertIsNotNone(getattr(self.w, "b_guia", None))
         self.assertTrue(self.w.b_guia.isCheckable())
         self.assertFalse(self.w.b_guia.isEnabled())
+        self.assertIsNotNone(getattr(self.w, "b_grafic_bpm", None))
+        self.assertTrue(self.w.b_grafic_bpm.isCheckable())
+        self.assertTrue(self.w.b_grafic_bpm.isChecked())
+        self.assertFalse(self.w.b_grafic_bpm.isEnabled())
         # Els botons de tall i marcador ja no viuen a la barra: la
         # funcionalitat queda als menús i a les tecles + / M.
         self.assertNotIn("＋ Temps+Secció", texts)
@@ -3836,6 +3841,43 @@ class _timeline_layers___Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._app = QApplication.instance() or QApplication([])
+
+
+class TestGraficBpm(_timeline_layers___Base):
+    """La gràfica és només vista: esglaons i etiquetes en la unitat del tram."""
+
+    def _trams(self):
+        from app.mapa_tempo import TramMapa
+        return [
+            TramMapa(0.0, 5.0, 120.0, "normal", "4/4",
+                     beat_unit="negra"),
+            TramMapa(5.0, 10.0, 135.0, "normal", "6/8",
+                     beat_unit="negra_punt"),
+        ]
+
+    def test_esglaons_i_etiquetes_amb_unitat(self):
+        g = GraficBpm()
+        trams = self._trams()
+        g.set_mapa(trams, "negra")
+        self.assertEqual(g._segments(), [(0.0, 5.0, 120.0),
+                                         (5.0, 10.0, 135.0)])
+        self.assertEqual(g._etiqueta(trams[0]), "120 BPM · Negra")
+        self.assertEqual(g._etiqueta(trams[1]), "90 BPM · Negra amb punt")
+
+    def test_tuples_antics_tambe_funcionen(self):
+        g = GraficBpm()
+        g.set_mapa([(0.0, 2.0, 100.0, 4, 4, "", 1, "negra")])
+        self.assertEqual(g._segments(), [(0.0, 2.0, 100.0)])
+        self.assertEqual(g._etiqueta(g._trams[0]), "100 BPM · Negra")
+
+    def test_x_alineada_amb_el_rang_visible(self):
+        g = GraficBpm()
+        g.resize(200, GraficBpm.ALTURA)
+        g.set_view(0.0, 10.0)
+        self.assertAlmostEqual(g._x_de(0.0), 12.0)
+        self.assertAlmostEqual(g._x_de(10.0), 188.0)
+        self.assertAlmostEqual(g._temps_de_x(12.0), 0.0)
+        self.assertAlmostEqual(g._temps_de_x(188.0), 10.0)
 
 
 class TestTempoLayerZones(_timeline_layers___Base):

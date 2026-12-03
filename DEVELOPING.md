@@ -277,6 +277,7 @@ Vegeu **`LLICENCIES_TERCERS.md`**.
 | `ffmpeg.py` | Import d'altres formats d'àudio via ffmpeg. |
 | `finestres.py` | Geometria persistent de la finestra principal i dels diàlegs. |
 | `graella.py` | Graella musical — divisions, snap i quantització (stdlib pur). |
+| `grafic_bpm.py` | GraficBpm — resum visual dels canvis de BPM del mapa de tempo. |
 | `icones.py` | Icones de la UI: SVG de Lucide (llicència ISC, https://lucide.dev). |
 | `info_box.py` | Caixa d'informació i rotatori de consells de la finestra (F3). |
 | `limits.py` | Límits compartits per a l'edició del tempo i el compàs. |

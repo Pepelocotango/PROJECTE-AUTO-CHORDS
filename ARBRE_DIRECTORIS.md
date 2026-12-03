@@ -52,7 +52,7 @@ PROJECTE AUTO CHORDS/
 │       └── release.yml        🟢  # Release idempotent amb els últims artefactes verds
 ├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (1 fitxer)
 │   └── FLUX_MAPA_TEMPO_I_GRAELLA_BEATS.md 🟢
-├── app/                           🟢  # Codi de l'aplicació (PyQt5) (83 fitxers)
+├── app/                           🟢  # Codi de l'aplicació (PyQt5) (84 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.
 │   ├── acord_audio.py            🟢  # Àudio per ESCOLTAR un tipus d'acord — piano elèctric sintetitzat (numpy pur).
 │   ├── analisi_ui.py             🟢  # Accions d'anàlisi de la finestra (F3).
@@ -86,6 +86,7 @@ PROJECTE AUTO CHORDS/
 │   ├── ffmpeg.py                 🟢  # Import d'altres formats d'àudio via ffmpeg.
 │   ├── finestres.py              🟢  # Geometria persistent de la finestra principal i dels diàlegs.
 │   ├── graella.py                🟢  # Graella musical — divisions, snap i quantització (stdlib pur).
+│   ├── grafic_bpm.py             🟢  # GraficBpm — resum visual dels canvis de BPM del mapa de tempo.
 │   ├── icones.py                 🟢  # Icones de la UI: SVG de Lucide (llicència ISC, https://lucide.dev).
 │   ├── info_box.py               🟢  # Caixa d'informació i rotatori de consells de la finestra (F3).
 │   ├── limits.py                 🟢  # Límits compartits per a l'edició del tempo i el compàs.

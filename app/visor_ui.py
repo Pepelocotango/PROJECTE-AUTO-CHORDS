@@ -36,6 +36,8 @@ class VisorUIMixin:
             w.deleteLater()
         self.visor_ref = None
         self.visor_widget = None
+        if hasattr(self, "b_grafic_bpm"):
+            self.b_grafic_bpm.setEnabled(False)
 
     def _mostra_placeholder_visor(self):
         self._buida_visor_actual()
@@ -79,6 +81,8 @@ class VisorUIMixin:
             self.b_analitza_onsets_loop.setEnabled(False)
             self.b_edita_beats.setEnabled(False)
             self.b_guia.setEnabled(False)
+            if hasattr(self, "b_grafic_bpm"):
+                self.b_grafic_bpm.setEnabled(False)
             self.b_audio_ini.setEnabled(False)
             self.b_audio_fi.setEnabled(False)
             self.b_analisi_ini.setEnabled(False)
@@ -117,6 +121,8 @@ class VisorUIMixin:
                 latencia_cursor_ms=self._latencia_cursor_val(),
             )
             self.visor_ref = visor
+            if hasattr(self, "b_grafic_bpm") and hasattr(visor, "grafic_bpm"):
+                visor.grafic_bpm.setVisible(self.b_grafic_bpm.isChecked())
             if hasattr(self, "_aplica_bloquejos_tempo_visor"):
                 self._aplica_bloquejos_tempo_visor()
             if hasattr(self, "_registra_drecera") \
@@ -205,6 +211,8 @@ class VisorUIMixin:
             self.b_analitza_onsets_loop.setEnabled(True)
             self.b_edita_beats.setEnabled(True)
             self.b_guia.setEnabled(True)
+            if hasattr(self, "b_grafic_bpm"):
+                self.b_grafic_bpm.setEnabled(True)
             self.b_audio_ini.setEnabled(True)
             self.b_audio_fi.setEnabled(True)
             self.b_analisi_ini.setEnabled(True)

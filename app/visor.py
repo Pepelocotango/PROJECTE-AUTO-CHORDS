@@ -44,6 +44,7 @@ from . import tempo_map  # noqa: E402
 from .temps_ui import cb_a_secs as _cb_a_secs_ui  # noqa: E402
 from .temps_ui import secs_a_cb as _secs_a_cb_ui  # noqa: E402
 from .timeline import TimelineView  # noqa: E402
+from .grafic_bpm import GraficBpm  # noqa: E402
 
 # Configuració centralitzada per al directori temporal (configurable)
 from .config import TEMP_DIR as OPENCODE_DIR
@@ -278,6 +279,15 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         # (menu Edita). Un QShortcut dins el visor incrustat no s'activa.
 
         capa.addWidget(self.timeline, stretch=4)
+
+        # Gràfic compacte de canvis de BPM: viu davall del timeline i
+        # comparteix el rang visible (zoom/pan) amb ell.
+        self.grafic_bpm = GraficBpm()
+        self.grafic_bpm.set_view(*self.timeline.rang_visible())
+        self.timeline.viewRangeChanged.connect(self.grafic_bpm.set_view)
+        self.timeline.positionChanged.connect(self.grafic_bpm.set_position)
+        self.grafic_bpm.tempsTriat.connect(self._salta_des_grafic_bpm)
+        capa.addWidget(self.grafic_bpm)
 
         # ---- FRANJA EDITOR: mostra en gran l'element seleccionat i permet
         #      editar-lo directament (Sense finestres emergents) ----
@@ -2040,6 +2050,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                 self.timeline.set_bpm_unit(self.unitat_objectiu())
             except (AttributeError, RuntimeError):
                 pass
+        if hasattr(self, "grafic_bpm"):
+            self.grafic_bpm.set_mapa(self.tempo_trams, self.unitat_objectiu())
         self._actualitza_editor()
         self._omple_llista_tempo()
 
@@ -2078,6 +2090,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             beat_type=getattr(self, "beat_type", 4),
             mapa=self.tempo_map, bpm_unit=self.bpm_unit,
             tempo_trams=self.tempo_trams)
+        if hasattr(self, "grafic_bpm"):
+            self.grafic_bpm.set_mapa(self.tempo_trams, self.bpm_unit)
+            self.grafic_bpm.set_position(self.pos)
         # En mode Lliure el metrònom no té sentit: l'apaguem (i si sona,
         # reengega sense clic des de la posició actual).
         if not self.tempo_fix and getattr(self, "metro_on", False):
@@ -3811,6 +3826,11 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self._focus_editor("section", idx)
 
     # navegació
+    def _salta_des_grafic_bpm(self, t):
+        """Clic/arrossegament al gràfic de BPM: salta al temps exacte."""
+        self.ves_a(t)
+        self.grafic_bpm.set_position(self.pos)
+
     def ves_a(self, t):
         # Cerca PROGRAMÀTICA (barra lliscant, llistes): posició EXACTA.
         # El snap del cursor s'aplica als clics DIRECTES al timeline.
