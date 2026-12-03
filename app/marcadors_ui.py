@@ -1,8 +1,8 @@
 """Marcadors en viu de la finestra (F3).
 
 Extret de `app/main.py`: encaix al beat QM de les accions de cursor i alta de
-marcadors. Els marcadors són anotacions visuals: no participen en cap recalcul
-de tempo.
+marcadors. Els marcadors normals són visuals; `inici_analisi`,
+`final_analisi` i `compas` (x/x + unitat) participen en la detecció.
 """
 
 import os
@@ -55,6 +55,62 @@ class MarcadorsMixin:
             self._missatge_info(msg)
             return None
         return float(t)
+
+    def _metre_a_temps(self, t):
+        """Retorna ``(num, den, unitat)`` del clip que conté ``t``."""
+        from app import bpm_unit
+        vr = getattr(self, "visor_ref", None)
+        if vr is not None:
+            try:
+                for tr in vr._trams_map():
+                    if float(tr[0]) - 1e-6 <= float(t) <= float(tr[1]) + 1e-6:
+                        return int(tr.num), int(tr.den), vr.unitat_de_tram(tr)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                return (int(vr.bpb), int(getattr(vr, "beat_type", 4) or 4),
+                        vr.unitat_objectiu())
+            except Exception:  # noqa: BLE001
+                pass
+        return 4, 4, bpm_unit.unitat_per_defecte(4, 4)
+
+    def _marca_canvi_compas_cursor(self):
+        """Marca un canvi de compàs (x/x + unitat) al cursor."""
+        from app import dialegs
+        vr = getattr(self, "visor_ref", None)
+        if vr is None:
+            return False
+        t = self._t_from_cursor_ui()
+        if t is None:
+            return False
+        num, den, unit = self._metre_a_temps(t)
+        dlg = dialegs.DialegMarcadorCompas(self, num=num, den=den, unit=unit)
+        if not dlg.exec_():
+            return False
+        num, den, unit = dlg.resultat()
+        return bool(vr.afegeix_marcador_compas(t, num, den, unit))
+
+    def _edita_marcador_compas_llista(self, fila):
+        """Edita el compàs i la unitat d'un marcador existent."""
+        from app import dialegs
+        from app import marcadors as M
+        vr = getattr(self, "visor_ref", None)
+        if vr is None:
+            return False
+        marques = list(vr.marcadors or ())
+        if not (0 <= int(fila) < len(marques)):
+            return False
+        t = float(marques[int(fila)])
+        text = (getattr(vr, "marcador_text", {}) or {}).get(round(t, 6), "")
+        comp = M.llegeix_compas(text)
+        if comp is None:
+            comp = self._metre_a_temps(t)
+        dlg = dialegs.DialegMarcadorCompas(
+            self, num=comp[0], den=comp[1], unit=comp[2])
+        if not dlg.exec_():
+            return False
+        num, den, unit = dlg.resultat()
+        return bool(vr.afegeix_marcador_compas(t, num, den, unit))
 
     def _marcador_cursor(self):
         """M: crea un marcador lliure al cursor."""

@@ -407,6 +407,38 @@ class MarcadorsMixin:
             pass
         return True
 
+    def afegeix_marcador_compas(self, t, num, den, beat_unit):
+        """Crea o actualitza un marcador actiu de compàs en ``t``."""
+        from app import marcadors as M
+        t = float(t)
+        if not (0.0 < t < self._durada_wav() - 1e-3):
+            return False
+        text = M.formata_compas(num, den, beat_unit)
+        abans = list(self.marcadors or ())
+        marques = M.afegeix(abans, t, self._durada_wav())
+        if marques == abans:
+            propers = [m for m in marques
+                       if abs(float(m) - t) < M.SEPARACIO_MIN]
+            if not propers:
+                return False
+            final_t = min(propers, key=lambda x: abs(float(x) - t))
+        else:
+            final_t = min(marques, key=lambda x: abs(float(x) - t))
+        self._undo_marca()
+        self.marcadors = marques
+        k = round(float(final_t), 6)
+        self.marcador_tipus[k] = M.TIPUS_COMPAS
+        self.marcador_text[k] = text
+        self._undo_commit()
+        self._pinta_marcadors()
+        try:
+            pipeline.desa_marcadors(
+                self._carpeta_acords(), self._marques_marcadors())
+        except OSError:
+            pass
+        self.log(f"canvi de compàs a {final_t:.3f}s: {text}")
+        return True
+
     def elimina_marcador(self, idx=None):
         """Esborra un marcador (per defecte, l'últim). Els clips NO es toquen."""
         from app import marcadors as M
@@ -522,6 +554,36 @@ class MarcadorsMixin:
             return False
         return bool(self.elimina_marcador(fila))
 
+    def _metre_a_temps(self, t):
+        """Retorna ``(num, den, unitat)`` del clip que conté ``t``."""
+        from app import bpm_unit
+        try:
+            for tr in self._trams_map():
+                if float(tr[0]) - 1e-6 <= float(t) <= float(tr[1]) + 1e-6:
+                    return int(tr.num), int(tr.den), self.unitat_de_tram(tr)
+        except Exception:  # noqa: BLE001
+            pass
+        return (int(self.bpb), int(getattr(self, "beat_type", 4) or 4),
+                bpm_unit.unitat_per_defecte(int(self.bpb),
+                                             int(getattr(self, "beat_type", 4) or 4)))
+
+    def _edita_marcador_compas_llista(self, fila):
+        """Edita el compàs i la unitat d'un marcador des de la llista."""
+        from app import dialegs
+        from app import marcadors as M
+        marques = list(self.marcadors or ())
+        if not (0 <= int(fila) < len(marques)):
+            return False
+        t = float(marques[int(fila)])
+        text = (getattr(self, "marcador_text", {}) or {}).get(round(t, 6), "")
+        comp = M.llegeix_compas(text) or self._metre_a_temps(t)
+        dlg = dialegs.DialegMarcadorCompas(
+            self, num=comp[0], den=comp[1], unit=comp[2])
+        if not dlg.exec_():
+            return False
+        num, den, unit = dlg.resultat()
+        return bool(self.afegeix_marcador_compas(t, num, den, unit))
+
     def _menu_marcador_llista(self, pos):
         """Menú contextual de la llista de marcadors."""
         from PyQt5.QtWidgets import QMenu
@@ -530,9 +592,21 @@ class MarcadorsMixin:
         if item is None:
             return
         fila = int(item.row())
+        marques = list(self.marcadors or ())
+        if not (0 <= fila < len(marques)):
+            return
+        t = float(marques[fila])
+        tipus = (self.marcador_tipus or {}).get(round(t, 6))
         menu = QMenu(self)
+        act_edit = None
+        if tipus == M.TIPUS_COMPAS:
+            act_edit = menu.addAction("Edita compàs i unitat…")
         act = menu.addAction("Elimina el marcador")
         triat = menu.exec_(self.llista_marcadors.viewport().mapToGlobal(pos))
+        if triat is act_edit and act_edit is not None:
+            if hasattr(self, "_edita_marcador_compas_llista"):
+                self._edita_marcador_compas_llista(fila)
+            return
         if triat is act:
             self._undo_marca()
             self.marcadors = M.elimina(list(self.marcadors or ()), fila)

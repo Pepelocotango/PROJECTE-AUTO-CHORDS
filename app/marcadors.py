@@ -6,9 +6,10 @@ Un **marcador** és només un instant marcat per l'operador mentre escolta
 (tecla `M` o botó «Afegeix marcador»). No talla cap carril ni forma part del
 mapa de tempo.
 
-Els marcadors són **anotacions independents**: no viatgen amb les fronteres
-de tempo ni amb les seccions, i no s'esborren quan una frontera desapareix.
-No participen en cap recalcul de tempo: només són referències visuals.
+Els marcadors **normals** són anotacions independents: no viatgen amb les
+fronteres de tempo ni amb les seccions, i no s'esborren quan una frontera
+desapareix. Els marcadors **actius** `inici_analisi`, `final_analisi` i
+`compas` (amb `x/x` i `beat_unit`) sí que participen en la detecció.
 
 Este mòdul és **pur** (sense Qt ni fitxers): llista de temps ordenada, amb
 alta, baixa i consulta. La persistència i el model viu són a `pipeline` i
@@ -24,6 +25,122 @@ TIPUS_VALIDS = (
     "inici_analisi", "final_analisi",
 )
 TIPUS_ANALISI = ("inici_analisi", "final_analisi")
+TIPUS_COMPAS = "compas"
+
+
+def formata_compas(num, den, beat_unit):
+    """Text canònic d'un marcador de compàs: ``4/4|negra``."""
+    from . import bpm_unit
+    return f"{int(num)}/{int(den)}|{bpm_unit.normalitza(beat_unit)}"
+
+
+def llegeix_compas(text):
+    """Retorna ``(num, den, beat_unit)`` o ``None`` si el text no és vàlid."""
+    from . import bpm_unit
+    txt = str(text or "").strip()
+    if not txt:
+        return None
+    for sep in ("|", ";", "·", ","):
+        if sep in txt:
+            parts = [p.strip() for p in txt.split(sep, 1)]
+            break
+    else:
+        return None
+    if len(parts) != 2:
+        return None
+    try:
+        num_s, den_s = parts[0].split("/", 1)
+        num, den = int(num_s), int(den_s)
+    except (TypeError, ValueError):
+        return None
+    unit = bpm_unit.normalitza(parts[1])
+    if num <= 0 or den not in (2, 4, 8, 16):
+        return None
+    if not bpm_unit.encaixa_en_compas(unit, num, den):
+        return None
+    return num, den, unit
+
+
+def regions_compas(marques, tipus, textos, durada, t0=0.0, t1=None):
+    """Regions de compàs definides pels marcadors actius.
+
+    Només els marcadors ``compas`` amb text vàlid participen. La regió dura
+    des del marcador fins al següent marcador de compàs (o el final del rang).
+    """
+    t0 = float(t0 or 0.0)
+    t1 = float(durada if t1 is None else t1)
+    if t1 <= t0:
+        return []
+    punts = []
+    for m in marques or ():
+        k = round(float(m), 6)
+        if tipus.get(k) != TIPUS_COMPAS:
+            continue
+        comp = llegeix_compas((textos or {}).get(k, ""))
+        if comp is None:
+            continue
+        if float(m) <= t1 + 1e-6:
+            punts.append((float(m), comp[0], comp[1], comp[2]))
+    punts.sort(key=lambda x: x[0])
+    out = []
+    for i, (ini, num, den, unit) in enumerate(punts):
+        fi = punts[i + 1][0] if i + 1 < len(punts) else t1
+        ini = max(t0, float(ini))
+        fi = min(t1, float(fi))
+        if fi - ini > 1e-6:
+            out.append((ini, fi, int(num), int(den), unit, ""))
+    return out
+
+
+def combina_regions_compas(marques_regions, clip_regions, t0, t1):
+    """Combina regions de marcador (prioria) amb les regions dels clips.
+
+    On hi ha marcador, mana el marcador. On no n'hi ha, s'usa el clip. Les
+    fronteres dels marcadors sempre es conserven.
+    """
+    t0 = float(t0)
+    t1 = float(t1)
+    marks = sorted((r for r in (marques_regions or ()) if r[1] > r[0]),
+                   key=lambda r: (r[0], r[1]))
+    clips = list(clip_regions or ())
+    if not marks:
+        return clips
+
+    def _clip_tros(a, b):
+        out = []
+        for cr in clips:
+            ca = max(float(a), float(cr[0]))
+            cb = min(float(b), float(cr[1]))
+            if cb - ca > 1e-6:
+                out.append((ca, cb, int(cr[2]), int(cr[3]),
+                            cr[4], cr[5] if len(cr) > 5 else ""))
+        return out
+
+    out = []
+    cursor = t0
+    for i, mr in enumerate(marks):
+        start = max(t0, float(mr[0]))
+        end = min(t1, float(marks[i + 1][0]) if i + 1 < len(marks) else t1)
+        if end <= start:
+            continue
+        if start > cursor + 1e-6:
+            out.extend(_clip_tros(cursor, start))
+        out.append((start, end, int(mr[2]), int(mr[3]), mr[4], ""))
+        cursor = end
+    if cursor < t1 - 1e-6:
+        out.extend(_clip_tros(cursor, t1))
+    out.sort(key=lambda r: (r[0], r[1]))
+    net = []
+    for r in out:
+        if r[1] - r[0] <= 1e-6:
+            continue
+        if net and abs(net[-1][1] - r[0]) <= 1e-6 and (
+                net[-1][2], net[-1][3], net[-1][4], net[-1][5]
+        ) == (r[2], r[3], r[4], r[5]):
+            net[-1] = (net[-1][0], r[1], r[2], r[3], r[4], r[5])
+        else:
+            net.append(r)
+    return net
 
 
 def normalitza_marcadors(marques, durada):

@@ -2571,9 +2571,9 @@ class EsquemaUiDocTests(unittest.TestCase):
 
         vr = _V()
         self.w.visor_ref = vr
-        self.assertEqual(panell.pas_recomanat(), 2)
+        self.assertEqual(panell.pas_recomanat(), 1)
         vr.rang_analisi = lambda: (1.0, 2.0)
-        self.assertEqual(panell.pas_recomanat(), 3)
+        self.assertEqual(panell.pas_recomanat(), 4)
         vr._beats_manual = True
         self.assertEqual(panell.pas_recomanat(), 4)
         vr.tempo_trams = [object()]
@@ -6458,6 +6458,17 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.sp_tol.value(), 500)
         d.deleteLater()
 
+    def test_dialeg_marcador_compas_filtra_unitats(self):
+        d = dialegs.DialegMarcadorCompas(
+            None, num=6, den=8, unit="negra_punt")
+        self.assertEqual(d.resultat(), (6, 8, "negra_punt"))
+        d.sp_num.setValue(4)
+        d.cb_den.setCurrentIndex(d.cb_den.findData(4))
+        self.assertEqual(d.num_den(), (4, 4))
+        self.assertIn("negra", [d.cb_unit.itemData(i)
+                                for i in range(d.cb_unit.count())])
+        d.deleteLater()
+
     def test_6_8_per_defecte_segueix_negra_amb_punt(self):
         d = dialegs.DialegTempoPerTrams(None, durada=60.0, num=6, den=8)
         self.assertEqual(d.unitat(), "negra_punt")
@@ -6885,6 +6896,71 @@ class TestTempoPerTramsGui(unittest.TestCase):
             if fil is not None:
                 fil.wait(500)
 
+    def test_marcador_compas_sobreescriu_el_clip_a_la_deteccio(self):
+        w = self.w
+        vr = w.visor_ref
+        vr.tempo_trams = [
+            app_main.mapa_tempo.TramMapa(0.0, 20.0, 120.0, "normal", "4/4")]
+        self.assertTrue(vr.afegeix_marcador_compas(10.0, 6, 8, "negra_punt"))
+        vist = {}
+
+        class _DlgFals:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return QW.QDialog.Accepted
+
+            def valors(self):
+                return (62, 0.005)
+
+            def unitat(self):
+                return "negra"
+
+            def abast(self):
+                return "tot"
+
+            def motor(self):
+                return "auto"
+
+            def sensibilitat(self):
+                return 50.0
+
+            def mode(self):
+                return "v2"
+
+            def tolerancia_ms(self):
+                return 80.0
+
+            def min_compassos(self):
+                return 2
+
+            def max_compassos(self):
+                return 32
+
+        class _FilFals(app_main.FilTempoTrams):
+            def __init__(self, wav, durada, num, den, cada, tol, **kw):
+                vist.update(kw)
+                super().__init__(wav, durada, num, den, cada, tol, **kw)
+
+            def start(self, *a, **k):
+                pass
+
+        with patch.object(app_main, "FilTempoTrams", _FilFals),                 patch.object(dialegs, "DialegTempoPerTrams", _DlgFals),                 patch.object(dialegs, "DialegProgresTempo", _ProgresFals):
+            w._detecta_tempo_per_trams()
+        try:
+            regs = vist.get("meter_regions") or []
+            self.assertEqual([(round(r[0], 3), round(r[1], 3), r[2], r[3],
+                               r[4]) for r in regs], [
+                (0.0, 10.0, 4, 4, "negra"),
+                (10.0, 20.0, 6, 8, "negra_punt"),
+            ])
+        finally:
+            fil = w._fil_trams
+            w._fil_trams = None
+            if fil is not None:
+                fil.wait(500)
+
     def test_v2_passa_el_compas_de_l_usuari_al_fil(self):
         w = self.w
         vr = w.visor_ref
@@ -7102,6 +7178,21 @@ class TestTempoPerTramsGui(unittest.TestCase):
         finally:
             fil.wait(500)
 
+    def test_visor_afegeix_marcador_compas_amb_metadata(self):
+        from app import marcadors as M
+        from app import pipeline
+        vr = self.w.visor_ref
+        self.assertTrue(vr.afegeix_marcador_compas(5.0, 4, 4, "negra"))
+        k = round(5.0, 6)
+        self.assertEqual(vr.marcador_tipus[k], M.TIPUS_COMPAS)
+        self.assertEqual(vr.marcador_text[k], "4/4|negra")
+        tipus = pipeline.llegeix_marcadors_tipus(
+            vr._carpeta_acords())
+        textos = pipeline.llegeix_marcadors_text(
+            vr._carpeta_acords())
+        self.assertEqual(tipus[k], "compas")
+        self.assertEqual(textos[k], "4/4|negra")
+
     def test_fil_v2_per_regio_quan_canvia_la_unitat(self):
         from app import feines
         vist = {}
@@ -7144,6 +7235,81 @@ class TestTempoPerTramsGui(unittest.TestCase):
                  for t in vist.get("trams", [])],
                 [(0.0, 10.0), (10.0, 20.0)])
             self.assertTrue(vist.get("beats"))
+        finally:
+            fil.wait(500)
+
+    def test_fil_encaix_usa_el_rang_dels_marcadors(self):
+        from app import feines
+        vist = {}
+
+        class _Det:
+            def get(self, k, default=None):
+                return {"beats": [2.0, 2.5, 3.0, 3.5],
+                        "downbeats": [2.0, 4.0],
+                        "bpm": 120.0}.get(k, default)
+
+        def _mapa(beats, durada, **kw):
+            vist["durada"] = durada
+            vist["beats"] = list(beats)
+            return ([(0.0, float(durada), 120.0, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 4, 0.005, motor="qm",
+            beat_unit="negra", mode="encaix", rang_marcadors=(2.0, 10.0))
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          return_value=_Det()), \
+                patch.object(feines.pipeline, "mapa_tempo_de_beats",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertAlmostEqual(vist.get("durada"), 8.0)
+            self.assertEqual(vist.get("beats"), [2.0, 2.5, 3.0, 3.5])
+            self.assertEqual(
+                [(round(float(t[0]), 3), round(float(t[1]), 3))
+                 for t in vist.get("trams", [])],
+                [(2.0, 10.0)])
+        finally:
+            fil.wait(500)
+
+    def test_fil_encaix_detecta_per_regio(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def get(self, k, default=None):
+                return {"beats": [0.0, 0.5, 1.0, 1.5],
+                        "downbeats": [0.0, 1.0],
+                        "bpm": 120.0}.get(k, default)
+
+        def _detecta_rang(wav, ini, fi, **kw):
+            cridats.append((float(ini), float(fi), kw.get("beat_unit")))
+            return _Det()
+
+        def _mapa(beats, durada, **kw):
+            return ([(0.0, float(durada), 120.0, int(kw["num"]),
+                      int(kw["den"]))], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 4, 0.005, motor="qm",
+            beat_unit="negra", mode="encaix",
+            meter_regions=[(0.0, 10.0, 6, 8, "negra_punt", ""),
+                           (10.0, 20.0, 4, 4, "negra", "")])
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          side_effect=_detecta_rang), \
+                patch.object(feines.pipeline, "mapa_tempo_de_beats",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(cridats, [
+                (0.0, 10.0, "negra_punt"), (10.0, 20.0, "negra")])
+            self.assertEqual(vist.get("mode"), "encaix")
+            self.assertEqual(
+                [(round(float(t[0]), 3), round(float(t[1]), 3))
+                 for t in vist.get("trams", [])],
+                [(0.0, 10.0), (10.0, 20.0)])
         finally:
             fil.wait(500)
 

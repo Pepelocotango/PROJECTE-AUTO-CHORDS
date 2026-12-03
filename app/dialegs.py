@@ -18,12 +18,13 @@ from .dialeg_analitza_bpm import DialegAnalitzaBPM  # noqa: F401
 from .dialeg_tall_qm import DialegTallQM  # noqa: F401
 from .dialeg_quadratura import DialegQuadratura  # noqa: F401
 from .dialeg_canvi_unitat import DialegCanviUnitat  # noqa: F401
+from .dialeg_marcador_compas import DialegMarcadorCompas  # noqa: F401
 
 __all__ = [
     "DialegOpcions", "DialegTrobaReemplaca", "DialegQuantitza",
     "DialegTramTempo", "DialegTempoPerTrams", "DialegProgresTempo",
     "DialegAnalitzaBPM", "DialegTallQM", "DialegQuadratura",
-    "DialegCanviUnitat",
+    "DialegCanviUnitat", "DialegMarcadorCompas",
     "DEFECTES", "BEATS_DEFECTES", "FITXER_OPCIONS", "NOMS_CA", "AJUDA_CA",
     "VALORS_CA", "carrega_opcions", "desa_opcions",
 ]

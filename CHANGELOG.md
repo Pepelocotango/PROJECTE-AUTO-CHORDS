@@ -103,6 +103,27 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
   aplicat» o «cancel·lada»). El cancel és cooperatiu: deixa acabar el pas de
   Vamp actual i després atura el fil; la X equival a cancel·lar.
 
+### Canviat — Guia ràpida adaptada al flux de mapa de temps (2026-12-01)
+- La guia passa a explicar el flux complet: BPM orientatiu, inici/final,
+  graella de beats, **canvis de compàs i unitat**, proposta de mapa i revisió.
+- La targeta de canvis de compàs inclou l'acció **Marca canvi de compàs** i
+  explica que el marcador mana sobre el clip; si no n'hi ha, mana el clip.
+- El pas recomanat ja no demana la graella abans del rang d'anàlisi.
+
+### Afegit — Marcadors actius de compàs i unitat (2026-12-01)
+- Els marcadors `compas` ara poden portar `x/x` i `beat_unit` en el text
+  (`4/4|negra`, `6/8|negra_punt`). Són actius: la detecció usa eixe compàs i
+  eixa unitat des del marcador fins al següent, o fins al final del rang.
+- Si no hi ha marcador de compàs, mana el clip. Si el marcador cau dins d'un
+  clip, la detecció parteix la regió en eixe punt; en aplicar, el clip que
+  comença al marcador rep el compàs i la unitat del marcador.
+- Els beats i downbeats no validen el canvi de compàs: el marcador és la font
+  de veritat per al compàs/unitat; els beats només situen les línies i
+  calculen el BPM.
+- `inici_analisi`/`final_analisi` continuen delimitant el rang de detecció.
+- Els marcadors normals (`marcador`, `seccio`) continuen sent independents.
+- El BPM no es marca: el TAP o el BPM del clip és només un *hint*.
+
 ### Canviat — Default de «Detecta el tempo per trams»: Auto + v2 (2026-12-01)
 - El diàleg arranca amb **Auto + Classificador v2** per a qualsevol cançó
   (també amb un sol tram): motor **Auto**, mode **v2**, sensibilitat **50**,

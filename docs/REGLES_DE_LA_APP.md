@@ -287,11 +287,25 @@ reparació/càrrega poden reajustar diverses fronteres per restaurar `N` enter;
   el valor anterior amb avís. L'avís d'alineació amb l'agrupació és
   **no bloquejant**.
 
-**Els marcadors són anotacions independents**: no viatgen amb les fronteres
-de tempo ni amb les seccions, i no s'esborren quan una frontera desapareix.
-Cap operació de tempo —ni automàtica ni explícita— els consulta ni en deriva
-BPM, compassos o intervals. Per a ajustar el tempo només manen els inicis i
-finals dels clips.
+**Els marcadors normals** (`marcador`, `seccio`) són anotacions independents:
+no viatgen amb les fronteres de tempo ni amb les seccions, i no s'esborren
+quan una frontera desapareix. Cap operació de tempo els consulta ni en deriva
+BPM, compassos o intervals.
+
+**Els marcadors actius** són una excepció explícita:
+
+- `inici_analisi` i `final_analisi` delimiten el rang de detecció.
+- `compas` porta `x/x` i `beat_unit` i definix el compàs i la unitat de pols
+  des d'eixe punt fins al següent marcador de compàs (o el final del rang).
+- El `compas` actiu **mana sobre el clip** que comença o conté eixe punt:
+  el clip actual és el model fins que la detecció s'aplica; aleshores el
+  compàs i la unitat del marcador passen al clip.
+- Si no hi ha marcador de compàs, mana el clip.
+- El BPM no es marca: es detecta. El valor de TAP o el BPM del clip és només
+  un *hint*.
+- Els beats i downbeats **no validen** el canvi de compàs; el marcador és
+  l'única font d'eixa decisió. Els beats només situen les línies i calculen
+  el BPM dins de la regió.
 
 ### 13.7 Clips de rubato (`tipus=rubato`)
 El rubato és **només un flag de notació**: un tram rubato és idèntic a un tram
@@ -310,7 +324,9 @@ normal pel que fa a camps, graella, validació, edició i exportació de dades.
 
 ### 13.8 Detecció i marcadors
 La **detecció** conserva els seus criteris musicals i la validació estricta.
-Els **marcadors** són anotacions visuals independents del model, segons §13.6.
+Els marcadors normals són anotacions visuals independents del model. Els
+marcadors actius (`inici_analisi`, `final_analisi`, `compas` amb `x/x` i
+`beat_unit`) participen en la detecció segons §13.6.
 
 ### 13.9 Edició de l'àudio del projecte
 - Afecta només la **còpia WAV de treball**; l'original importat es conserva. Els

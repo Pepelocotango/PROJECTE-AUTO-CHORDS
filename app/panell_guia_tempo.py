@@ -21,36 +21,37 @@ from PyQt5.QtWidgets import (
 
 
 PASSOS = (
-    ("1 · Àudio i referències",
+    ("1 · Àudio i BPM orientatiu",
      "Obre la cançó si encara no ho has fet. Indica el <b>compàs inicial</b> "
-     "(per defecte <b>4/4</b>) i, si el saps, un <b>BPM orientatiu</b> o prem "
-     "<b>TAP</b>.<br><br>El BPM no és obligatori, però ajuda a desempatar "
-     "tempo doble/meitat. L'àudio original no es modifica mai."),
-    ("2 · Carrega la graella de beats",
-     "Prem <b>Detecta beats</b> (F7). La graella es dibuixa sobre l'ona i "
-     "serà la base del mapa.<br><br>Si la introducció o la cua embruten la "
-     "detecció, pots marcar abans l'inici/final i usar <b>Beats A–B</b> per "
-     "re-detectar només dins del rang."),
-    ("3 · Delimita la música",
+     "i, si el saps, un <b>BPM orientatiu</b> o prem <b>TAP</b>.<br><br>"
+     "El BPM és només una pista: no es marca com a veritat. L'àudio original "
+     "no es modifica mai."),
+    ("2 · Delimita la música",
      "Mou el cursor al <b>primer temps fort</b> i prem <b>Marca inici</b>. "
      "Després mou-lo al final de la música i prem <b>Marca final</b>.<br><br>"
      "L'inici pot ser el compàs 1, el 2 o el 45: l'app el normalitzarà a "
      "frontera de compàs usant les referències."),
-    ("4 · Corregeix beats i compàs",
-     "Activa <b>Edita beats</b>. Si un beat està desplaçat, arrossega'l: es "
-     "mou tota la cua conservant les distàncies.<br><br>Per canviar de "
-     "compàs, fes <b>botó dret sobre el beat exacte → Canvia el compàs "
-     "ací</b>. Si el beat és dolent, corregeix-lo primer."),
+    ("3 · Carrega la graella de beats",
+     "Prem <b>Detecta beats</b> (F7) dins del rang d'anàlisi. La graella es "
+     "dibuixa sobre l'ona i serà la base del mapa.<br><br>Si la introducció "
+     "o la cua embruten la detecció, pots ajustar el rang i usar "
+     "<b>Beats A–B</b> per re-detectar només dins del loop."),
+    ("4 · Canvis de compàs i unitat",
+     "Si la cançó canvia de compàs, mou el cursor al <b>primer temps fort "
+     "del canvi</b> i prem <b>Marca canvi de compàs</b>.<br><br>Indica el "
+     "<b>x/x</b> i la <b>unitat de pols</b> (negra, negra amb punt, corxera…). "
+     "El marcador mana des d'eixe punt; si no hi ha marcador, mana el clip. "
+     "Els beats no validen el compàs: només situen les línies dins de cada "
+     "regió. Si no hi ha canvis, pots passar directament al mapa."),
     ("5 · Proposa el mapa",
      "Prem <b>Detecta el tempo per trams</b>; per defecte ja ve seleccionat "
-     "<b>Auto + Classificador v2</b>.<br><br>L'app usarà la graella de beats "
-     "vigent, respectarà els "
-     "canvis de compàs i mostrarà una previsualització abans d'aplicar. "
-     "Cancel·lar no toca res."),
+     "<b>Auto + Classificador v2</b>.<br><br>L'app detecta per regions, "
+     "respecta els marcadors de compàs, usa la graella de beats vigent i "
+     "mostra una previsualització abans d'aplicar. Cancel·lar no toca res."),
     ("6 · Revisa i desa",
      "Escolta amb el <b>metrònom</b> i revisa el compàs inicial, els canvis "
-     "de compàs i la deriva.<br><br>Si cal, torna a la graella de beats o "
-     "edita el carril de tempo. Quan el mapa quadre, desa el projecte i "
+     "de compàs, les línies de compàs i la deriva.<br><br>Si cal, torna a la "
+     "graella o edita els marcadors. Quan el mapa quadre, desa el projecte i "
      "exporta."),
 )
 
@@ -141,14 +142,8 @@ class PanellGuiaRapida(QWidget):
             self._afegeix_boto(grid, i, 0, "Obre àudio…", self._obre_audio,
                                "Obre una altra cançó", cal_audio=False)
             self._afegeix_boto(grid, i, 1, "TAP", self._tap,
-                               "Tap tempo: polsa 4 vegades seguint el ritme")
+                               "Tap tempo: BPM orientatiu, no definitiu")
         if i == 1:
-            self._afegeix_boto(grid, i, 0, "Detecta beats (F7)",
-                               self._detecta_beats,
-                               "Detecta beats, downbeats i BPM")
-            self._afegeix_boto(grid, i, 1, "Beats A–B", self._beats_loop,
-                               "Re-analitza els beats només al loop A–B")
-        if i == 2:
             self._afegeix_boto(grid, i, 0, "Marca inici", self._marca_inici,
                                "Marca inici_analisi al cursor")
             self._afegeix_boto(grid, i, 1, "Marca final", self._marca_final,
@@ -159,10 +154,19 @@ class PanellGuiaRapida(QWidget):
             self._afegeix_boto(grid, i, 3, "Proposa final",
                                self._proposa_final,
                                "Proposa el final més pròxim al cursor")
+        if i == 2:
+            self._afegeix_boto(grid, i, 0, "Detecta beats (F7)",
+                               self._detecta_beats,
+                               "Detecta beats, downbeats i BPM dins del rang")
+            self._afegeix_boto(grid, i, 1, "Beats A–B", self._beats_loop,
+                               "Re-analitza els beats només al loop A–B")
         if i == 3:
-            self._afegeix_boto(grid, i, 0, "Activa Edita beats", self._edita,
+            self._afegeix_boto(grid, i, 0, "Marca canvi de compàs",
+                               self._marca_compas,
+                               "Marca x/x i unitat de pols al cursor")
+            self._afegeix_boto(grid, i, 1, "Activa Edita beats", self._edita,
                                "Activa la graella editable")
-            self._afegeix_boto(grid, i, 1, "Vista BPM/compàs", self._vista_bpm,
+            self._afegeix_boto(grid, i, 2, "Vista BPM/compàs", self._vista_bpm,
                                "Torna a la graella BPM/compàs")
         if i == 4:
             self._afegeix_boto(grid, i, 0, "Detecta el tempo",
@@ -229,6 +233,11 @@ class PanellGuiaRapida(QWidget):
         pare = self._pare()
         if pare is not None and hasattr(pare, "_marca_analisi_cursor"):
             self._exec(lambda: pare._marca_analisi_cursor("final_analisi"))
+
+    def _marca_compas(self):
+        pare = self._pare()
+        if pare is not None and hasattr(pare, "_marca_canvi_compas_cursor"):
+            self._exec(pare._marca_canvi_compas_cursor)
 
     def _proposa_inici(self):
         pare = self._pare()
@@ -311,6 +320,9 @@ class PanellGuiaRapida(QWidget):
                 parts.append(f"<b>Mapa:</b> {len(trams)} tram(s)")
             else:
                 parts.append("<b>Mapa:</b> sense mapa")
+            tipus = getattr(vr, "marcador_tipus", {}) or {}
+            n_compas = sum(1 for tp in tipus.values() if tp == "compas")
+            parts.append(f"<b>Canvis de compàs:</b> {n_compas}")
         else:
             parts.append("<b>Visor:</b> sense àudio carregat")
         self.lb_estat.setText("<br>".join(parts))
@@ -329,19 +341,17 @@ class PanellGuiaRapida(QWidget):
         vr = getattr(pare, "visor_ref", None)
         if vr is None:
             return 1
-        beats = [float(t) for t in (getattr(vr, "qm_beats", None) or ())]
-        if not beats:
-            return 1
         try:
             rang = vr.rang_analisi()
         except Exception:  # noqa: BLE001
             rang = None
         if not rang:
+            return 1
+        beats = [float(t) for t in (getattr(vr, "qm_beats", None) or ())]
+        if not beats:
             return 2
         if not getattr(vr, "tempo_trams", None):
-            if getattr(vr, "_beats_manual", False):
-                return 4
-            return 3
+            return 4
         return 5
 
     def _actualitza_targetes(self, recomanat):

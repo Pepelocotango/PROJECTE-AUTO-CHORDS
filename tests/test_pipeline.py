@@ -3231,6 +3231,27 @@ class ExportPipelineTests(unittest.TestCase):
         self.assertTrue(M.es_tipus_valid("final_analisi"))
         self.assertFalse(M.es_tipus_valid("desconegut"))
 
+    def test_marcadors_compas_actius_i_regions(self):
+        from app import marcadors as M
+        text = M.formata_compas(6, 8, "negra_punt")
+        self.assertEqual(text, "6/8|negra_punt")
+        self.assertEqual(M.llegeix_compas(text), (6, 8, "negra_punt"))
+        self.assertIsNone(M.llegeix_compas("canvi compas"))
+        regs = M.regions_compas(
+            [0.0, 10.0],
+            {0.0: "compas", 10.0: "compas"},
+            {0.0: "4/4|negra", 10.0: text}, 20.0)
+        self.assertEqual(regs, [
+            (0.0, 10.0, 4, 4, "negra", ""),
+            (10.0, 20.0, 6, 8, "negra_punt", ""),
+        ])
+        clip = [(0.0, 20.0, 4, 4, "negra", "")]
+        combinades = M.combina_regions_compas(regs, clip, 0.0, 20.0)
+        self.assertEqual(combinades, [
+            (0.0, 10.0, 4, 4, "negra", ""),
+            (10.0, 20.0, 6, 8, "negra_punt", ""),
+        ])
+
     def test_marcadors_inici_final_antics_es_migren(self):
         import tempfile
         from app import pipeline

@@ -503,9 +503,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             lambda it: self._focus_editor("tempo", self.llista_tempo.row(it)))
         self.llista_tempo.customContextMenuRequested.connect(self._menu_tempo)
         div.addWidget(self.llista_tempo)
-        # Llista de marcadors humans: només anotacions, independents del
-        # tempo i de l'estructura. Doble-clic edita temps/tipus; el menú
-        # contextual permet eliminar.
+        # Llista de marcadors: els normals són anotacions independents; els
+        # d'anàlisi i els de compàs són actius per a la detecció. Doble-clic
+        # edita temps/tipus; el menú contextual permet eliminar o editar.
         self.llista_marcadors = QTableWidget(0, 3)
         self.llista_marcadors.setHorizontalHeaderLabels(
             ["Temps (s)", "Tipus", "Text"])

@@ -40,6 +40,7 @@ from . import plataforma  # noqa: E402
 from . import tempo_map  # noqa: E402
 from . import tempo as tempo_mod  # noqa: E402
 from . import mapa_tempo  # noqa: E402
+from . import marcadors as marcadors_mod  # noqa: E402
 
 # Sempre a un directori ESCRIPTIBLE: en una AppImage muntada la carpeta del
 # projecte és de només lectura i escriure-hi el log petava a l'arrencada.
@@ -1381,7 +1382,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         es_ultim = True if abast == "tot" else bool(
             idx == len(vr.tempo_trams or []) - 1)
         rang_marcadors = None
-        if mode == "v2" and abast == "tot" and hasattr(vr, "rang_analisi"):
+        if abast == "tot" and hasattr(vr, "rang_analisi"):
             rang_marcadors = vr.rang_analisi()
         pickup_meter = tail_meter = None
         if abast == "tot" and trams_tempo:
@@ -1451,11 +1452,20 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                             or abs(float(prefix_trams[-1][1]) - t0_lead)
                             > 1e-3):
                         prefix_trams = []
-        if abast == "tot" and mode == "v2":
-            raw_regions = [
+        if abast == "tot":
+            t0_reg = float(rang_marcadors[0]) if rang_marcadors else 0.0
+            t1_reg = float(rang_marcadors[1]) if rang_marcadors else durada
+            clip_regions = [
                 (float(t[0]), float(t[1]), int(t[3]), int(t[4]),
                  vr.unitat_de_tram(t), getattr(t, "agrupacio", "") or "")
                 for t in body_trams]
+            marques_regions = marcadors_mod.regions_compas(
+                getattr(vr, "marcadors", ()),
+                getattr(vr, "marcador_tipus", {}) or {},
+                getattr(vr, "marcador_text", {}) or {},
+                durada, t0=t0_reg, t1=t1_reg)
+            raw_regions = marcadors_mod.combina_regions_compas(
+                marques_regions, clip_regions, t0_reg, t1_reg)
             meter_regions = tempo_mod.normalitza_regions_compas(
                 raw_regions, durada, num, den, beat_unit)
         self._atura_si_sona("detecció de tempo per trams")
