@@ -31,7 +31,7 @@ from .pipeline_edicio import (
 from .pipeline_mapa import (
     NOM_MAPA_TEMPO, NOM_MARCADORS, desa_marcadors, llegeix_marcadors,
     llegeix_marcadors_tipus, llegeix_marcadors_text, desa_tempo_map,
-    llegeix_tempo_map,
+    llegeix_tempo_map, desa_registres_marcadors, llegeix_registres_marcadors,
 )
 from .pipeline_derivats import (
     segments_locators, events_partitura, segments_exactes, segments_export,
@@ -63,7 +63,8 @@ __all__ = [
     "CHORDS_TRANSFORM", "MOTORS_BPM", "MOTORS_ESTRUCTURA", "QM",
     "TOL_TEMPS", "MIN_GAP_TEMPS", "SENSE_ACORD", "SENSE_SECCIO",
     "FORAT_ACORD", "FORAT_SECCIO", "TEMPS_DEC", "RESOLUCIO_CSV",
-    "NOM_MAPA_TEMPO", "NOM_MARCADORS",
+    "NOM_MAPA_TEMPO", "NOM_MARCADORS", "desa_registres_marcadors",
+    "llegeix_registres_marcadors",
     "Clip", "clips_d_acords", "acords_de_clips", "clips_de_seccions",
     "seccions_de_clips", "normalitza_clips", "model_inicial",
     "normalitza_cobertura",

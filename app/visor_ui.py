@@ -121,6 +121,10 @@ class VisorUIMixin:
                 latencia_cursor_ms=self._latencia_cursor_val(),
             )
             self.visor_ref = visor
+            if (hasattr(self, "b_mode_beats")
+                    and self.b_mode_beats.isChecked()
+                    and hasattr(visor, "timeline")):
+                visor.timeline.set_grid_visible(False)
             if hasattr(self, "a_grafic_bpm") and hasattr(visor, "grafic_bpm"):
                 visor.grafic_bpm.setVisible(self.a_grafic_bpm.isChecked())
             if hasattr(self, "_aplica_bloquejos_tempo_visor"):

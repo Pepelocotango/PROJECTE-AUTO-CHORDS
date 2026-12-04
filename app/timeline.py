@@ -453,6 +453,13 @@ class TimelineView(QGraphicsView):
             self._beat_beats[self._beat_sel]
             if 0 <= self._beat_sel < len(self._beat_beats) else None)
 
+    def set_grid_visible(self, visible):
+        """Mostra o amaga la graella de compassos/subdivisions.
+
+        El mode «Beats» l'amaga perquè només es vegen les línies de beats.
+        """
+        self._grid.setVisible(bool(visible))
+
     def set_beat_edit(self, on):
         """Activa/desactiva l'eina d'edició de beats."""
         self._beat_edit = bool(on)

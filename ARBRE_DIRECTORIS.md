@@ -53,7 +53,7 @@ PROJECTE AUTO CHORDS/
 ├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (2 fitxers)
 │   ├── FLUX_MAPA_TEMPO_I_GRAELLA_BEATS.md 🟢
 │   └── revisar beats.md                   🟢
-├── app/                           🟢  # Codi de l'aplicació (PyQt5) (84 fitxers)
+├── app/                           🟢  # Codi de l'aplicació (PyQt5) (85 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.
 │   ├── acord_audio.py            🟢  # Àudio per ESCOLTAR un tipus d'acord — piano elèctric sintetitzat (numpy pur).
 │   ├── analisi_ui.py             🟢  # Accions d'anàlisi de la finestra (F3).
@@ -67,6 +67,7 @@ PROJECTE AUTO CHORDS/
 │   ├── dialeg_analitza_bpm.py    🟢  # Diàleg d'anàlisi de BPM/beats.
 │   ├── dialeg_canvi_unitat.py    🟢  # Canvi explícit d'unitat de pols (clip).
 │   ├── dialeg_dreceres.py        🟢  # —
+│   ├── dialeg_marcador.py        🟢  # Diàleg per crear un marcador de qualsevol tipus.
 │   ├── dialeg_marcador_compas.py 🟢  # Diàleg per marcar un canvi de compàs i la unitat de pols.
 │   ├── dialeg_opcions.py         🟢  # Diàleg d'opcions d'autodetecció (BPM/acords/estructura).
 │   ├── dialeg_quadratura.py      🟢  # Diàleg per quadrar els extrems de la còpia WAV a compassos sencers.

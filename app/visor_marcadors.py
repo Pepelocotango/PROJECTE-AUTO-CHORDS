@@ -4,6 +4,8 @@ Extret de `app/visor.py`: alta, moviment i esborrat. Els marcadors normals
 (`marcador`, `seccio`) són anotacions independents; els actius
 `inici_analisi`, `final_analisi` i `compas` participen en la detecció.
 """
+from dataclasses import replace
+
 from . import limits, mapa_tempo, pipeline, tempo_map
 
 class MarcadorsMixin:
@@ -12,9 +14,8 @@ class MarcadorsMixin:
     def rang_analisi(self):
         """Retorna el rang dels marcadors d'anàlisi, o `None`."""
         from app import marcadors as M
-        return M.rang_analisi(
-            self.marcadors or (), self.marcador_tipus or {},
-            self._durada_wav())
+        return M.rang_analisi_registres(
+            self._registres_marcadors(), self._durada_wav())
 
     def _marcador_a(self, t, tol=0.05):
         """Índex del marcador humà que coincideix amb `t` (o `None`).
@@ -28,8 +29,64 @@ class MarcadorsMixin:
                 return i
         return None
 
+    def _registres_marcadors(self):
+        """Registres amb ID; si encara no n'hi ha, migra els camps antics."""
+        from app import marcadors as M
+        regs = list(getattr(self, "marcadors_id", None) or ())
+        # Compatibilitat amb codi/tests antics que escriuen directament
+        # `marcadors`, `marcador_tipus` o `marcador_text`.
+        tipus_old = dict(getattr(self, "marcador_tipus", {}) or {})
+        textos_old = dict(getattr(self, "marcador_text", {}) or {})
+        if regs:
+            times = sorted({m.t for m in regs})
+            tipus_der = {}
+            textos_der = {}
+            for m in regs:
+                tipus_der.setdefault(m.t, m.tipus)
+                if m.text:
+                    textos_der.setdefault(m.t, m.text)
+            if (list(self.marcadors or ()) != times
+                    or tipus_old != tipus_der
+                    or textos_old != textos_der):
+                regs = []
+        if not regs and (self.marcadors or tipus_old or textos_old):
+            for i, t in enumerate(self.marcadors or (), 1):
+                k = round(float(t), 6)
+                regs.append(M.Marcador(
+                    i, k, tipus_old.get(k, "seccio"), textos_old.get(k, "")))
+            regs = M.normalitza_registres(regs)
+            self.marcadors_id = list(regs)
+            self._sincronitza_marcadors_antics()
+        return list(regs)
+
+    def _sincronitza_marcadors_antics(self):
+        """Actualitza els camps antics (temps únic + mapes) des dels IDs."""
+        from app import marcadors as M
+        regs = M.normalitza_registres(getattr(self, "marcadors_id", None) or ())
+        self.marcadors_id = list(regs)
+        self.marcadors = sorted({m.t for m in regs})
+        tipus = {}
+        textos = {}
+        for m in regs:
+            tipus.setdefault(m.t, m.tipus)
+            if m.text:
+                textos.setdefault(m.t, m.text)
+        self.marcador_tipus = tipus
+        self.marcador_text = textos
+
+    def _desa_marcadors_nous(self):
+        """Desa el model amb ID (CSV `id,t_s,tipus,text`)."""
+        carpeta = self._carpeta_acords()
+        if not carpeta:
+            return None
+        return pipeline.desa_registres_marcadors(
+            carpeta, self._registres_marcadors())
+
     def _marques_marcadors(self):
-        """Marcadors com a `(t, tipus, text)` per a desar i pintar."""
+        """Marcadors com a `(t, tipus, text)` per a pintar."""
+        regs = self._registres_marcadors()
+        if regs:
+            return [(m.t, m.tipus, m.text) for m in regs]
         tipus = dict(getattr(self, "marcador_tipus", {}) or {})
         textos = dict(getattr(self, "marcador_text", {}) or {})
         out = []
@@ -38,34 +95,31 @@ class MarcadorsMixin:
             out.append((float(m), tipus.get(k, "seccio"), textos.get(k, "")))
         return out
 
-    def _mou_marcador(self, t_vell, t_nou):
-        """Mou un marcador de manera independent (snap o edició manual).
+    def _mou_marcador(self, t_vell, t_nou, marcador_id=None):
+        """Mou un sol marcador, conservant id, tipus i text.
 
-        No toca cap clip de tempo ni d'estructura. Retorna `True` si el
-        marcador existia i ha canviat.
+        Sense `marcador_id`, mou el primer registre que coincidix amb
+        `t_vell` (compatibilitat amb l’arrossegament antic del timeline).
         """
         from app import marcadors as M
-        i = self._marcador_a(t_vell)
-        if i is None:
-            return False
-        marques = [float(x) for x in (self.marcadors or ())]
-        marques[i] = float(t_nou)
-        nou = M.normalitza_marcadors(marques, self._durada_wav())
-        if nou == list(self.marcadors or ()):
-            return False
-        tipus = self.marcador_tipus.pop(round(float(t_vell), 6), None)
-        if tipus:
-            self.marcador_tipus[round(float(t_nou), 6)] = tipus
-        text = self.marcador_text.pop(round(float(t_vell), 6), None)
-        if text:
-            self.marcador_text[round(float(t_nou), 6)] = text
-        self.marcadors = nou
-        self._pinta_marcadors()
+        regs = self._registres_marcadors()
+        if marcador_id is None:
+            propi = [m for m in regs if abs(m.t - float(t_vell)) <= 1e-6]
+            if not propi:
+                return False
+            marcador_id = propi[0].id
         try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError as e:
-            self.log(f"marcadors: no s'han pogut desar ({e})")
+            nous = M.mou_registre(regs, marcador_id, t_nou)
+        except ValueError as e:
+            self.log(f"marcador: no s'ha pogut moure: {e}")
+            return False
+        if nous == regs:
+            return False
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
+        self._pinta_marcadors()
+        if self._desa_marcadors_nous() is None:
+            self.log("marcadors: no s'han pogut desar")
         self.log(f"marcador mogut: {t_vell:.3f} → {t_nou:.3f}s")
         return True
 
@@ -385,179 +439,158 @@ class MarcadorsMixin:
         """+: parteix tempo i estructura, sense crear cap marcador."""
         return self._talla(t, tempo=True, estructura=True)
 
-    def afegeix_marcador_lliure(self, t=None, tipus="marcador"):
-        """M: afig només un marcador; no toca tempo ni estructura."""
+    def afegeix_marcador_lliure(self, t=None, tipus="marcador", text="",
+                                reemplaca=False):
+        """Afig un marcador amb ID; no toca tempo ni estructura."""
         from app import marcadors as M
         t = float(self.pos if t is None else t)
         if not (0.0 < t < self._durada_wav() - 1e-3):
             return False
-        abans = list(self.marcadors or ())
-        marques = M.afegeix(abans, t, self._durada_wav())
-        if marques == abans:
-            return False
         tipus = (tipus if tipus in M.TIPUS_VALIDS else "marcador")
+        try:
+            nous = M.afegeix_registre(
+                self._registres_marcadors(), t, tipus, text,
+                reemplaca=reemplaca)
+        except ValueError as e:
+            self.log(f"marcador: {e}")
+            return False
         self._undo_marca()
-        self.marcadors = marques
-        self.marcador_tipus[round(float(t), 6)] = tipus
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
         self._undo_commit()
         self._pinta_marcadors()
-        try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError:
-            pass
+        self._desa_marcadors_nous()
         return True
 
     def afegeix_marcador_compas(self, t, num, den, beat_unit):
-        """Crea o actualitza un marcador actiu de compàs en ``t``."""
+        """Crea o actualitza el marcador de compàs en ``t``.
+
+        No elimina altres tipus de marcador que coincidisquen en el temps.
+        """
         from app import marcadors as M
         t = float(t)
         if not (0.0 < t < self._durada_wav() - 1e-3):
             return False
         text = M.formata_compas(num, den, beat_unit)
-        abans = list(self.marcadors or ())
-        marques = M.afegeix(abans, t, self._durada_wav())
-        if marques == abans:
-            propers = [m for m in marques
-                       if abs(float(m) - t) < M.SEPARACIO_MIN]
-            if not propers:
-                return False
-            final_t = min(propers, key=lambda x: abs(float(x) - t))
-        else:
-            final_t = min(marques, key=lambda x: abs(float(x) - t))
+        try:
+            nous = M.afegeix_registre(
+                self._registres_marcadors(), t, M.TIPUS_COMPAS, text,
+                reemplaca=True)
+        except ValueError as e:
+            self.log(f"marcador de compàs: {e}")
+            return False
         self._undo_marca()
-        self.marcadors = marques
-        k = round(float(final_t), 6)
-        self.marcador_tipus[k] = M.TIPUS_COMPAS
-        self.marcador_text[k] = text
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
         self._undo_commit()
         self._pinta_marcadors()
-        try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError:
-            pass
-        self.log(f"canvi de compàs a {final_t:.3f}s: {text}")
+        self._desa_marcadors_nous()
+        self.log(f"canvi de compàs a {t:.3f}s: {text}")
         return True
 
     def elimina_marcador(self, idx=None):
-        """Esborra un marcador (per defecte, l'últim). Els clips NO es toquen."""
+        """Esborra un marcador per fila/ID; els clips NO es toquen."""
         from app import marcadors as M
-        if not self.marcadors:
+        regs = self._registres_marcadors()
+        if not regs:
             return False
-        idx = (len(self.marcadors) - 1) if idx is None else int(idx)
-        abans = list(self.marcadors)
-        marques = M.elimina(abans, idx)
-        if marques == abans:
+        idx = (len(regs) - 1) if idx is None else int(idx)
+        if not (0 <= idx < len(regs)):
+            return False
+        ident = regs[idx].id
+        nous = M.elimina_registre(regs, ident)
+        if nous == regs:
             return False
         self._undo_marca()
-        t_del = round(float(abans[idx]), 6)
-        self.marcadors = marques
-        self.marcador_tipus.pop(t_del, None)
-        self.marcador_text.pop(t_del, None)
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
         self._undo_commit()
         self._pinta_marcadors()
-        try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError:
-            pass
-        self.log(f"marcador esborrat (en queden {len(self.marcadors)})")
+        self._desa_marcadors_nous()
+        self.log(f"marcador esborrat (en queden {len(nous)})")
         return True
 
     def converteix_marcador(self, t, tipus_nou):
-        """Converteix el marcador més pròxim a `t` al tipus indicat."""
+        """Converteix el primer marcador de `t` al tipus indicat, conservant ID."""
         from app import dialegs
         from app import marcadors as M
         tipus_nou = (tipus_nou if tipus_nou in M.TIPUS_VALIDS else "seccio")
-        mi = self._marcador_a(t)
-        if mi is None:
+        regs = self._registres_marcadors()
+        propi = [m for m in regs if abs(m.t - float(t)) <= 1e-6]
+        if not propi:
             return False
-        marques = list(self.marcadors or [])
-        if not (0 <= mi < len(marques)):
-            return False
-        m = marques[mi]
-        k = round(float(m), 6)
+        m = propi[0]
         if tipus_nou == M.TIPUS_COMPAS:
-            num, den, unit = self._metre_a_temps(float(m))
+            num, den, unit = self._metre_a_temps(m.t)
             dlg = dialegs.DialegMarcadorCompas(
                 self, num=num, den=den, unit=unit)
             if not dlg.exec_():
                 return False
             num, den, unit = dlg.resultat()
-            return bool(self.afegeix_marcador_compas(
-                float(m), num, den, unit))
-        tipus_anterior = self.marcador_tipus.get(k)
-        self._undo_marca()
-        self.marcador_tipus[k] = tipus_nou
-        if tipus_anterior == M.TIPUS_COMPAS:
-            self.marcador_text.pop(k, None)
-        self._pinta_marcadors()
-        self._undo_commit()
+            text = M.formata_compas(num, den, unit)
+        else:
+            text = ("" if tipus_nou in M.TIPUS_ANALISI
+                    or m.tipus == M.TIPUS_COMPAS else m.text)
+        nous = [replace(x, tipus=tipus_nou, text=text)
+                if x.id == m.id else x for x in regs]
         try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError:
-            pass
+            nous = M.normalitza_registres(nous)
+        except ValueError as e:
+            self.log(f"marcador: {e}")
+            return False
+        self._undo_marca()
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
+        self._undo_commit()
+        self._pinta_marcadors()
+        self._desa_marcadors_nous()
         self.log(f"marcador convertit a {tipus_nou}")
         return True
 
-
     def _canvia_marcador_llista(self, item):
-        """Edita el temps, el tipus o el text d'un marcador des de la llista."""
+        """Edita el temps, el tipus o el text d’un marcador pel seu ID."""
         if getattr(self, "_omplint_marcadors", False):
             return
         from app import marcadors as M
         fila = int(item.row())
-        marques = list(self.marcadors or ())
-        if not (0 <= fila < len(marques)):
+        regs = self._registres_marcadors()
+        if not (0 <= fila < len(regs)):
             return
-        vell = float(marques[fila])
+        vell = regs[fila]
         col = int(item.column())
-        tipus = dict(getattr(self, "marcador_tipus", {}) or {})
-        textos = dict(getattr(self, "marcador_text", {}) or {})
-        if col == 0:
-            try:
-                nou = float(str(item.text()).replace(",", "."))
-            except ValueError:
-                self._pinta_marcadors()
-                return
-            if not (0.0 < nou < self._durada_wav() - 1e-3):
-                self._pinta_marcadors()
-                return
-            marques[fila] = nou
-            marques = M.normalitza_marcadors(marques, self._durada_wav())
-            k_vell, k_nou = round(vell, 6), round(nou, 6)
-            vell_t = tipus.pop(k_vell, None)
-            if vell_t:
-                tipus[k_nou] = vell_t
-            vell_x = textos.pop(k_vell, None)
-            if vell_x:
-                textos[k_nou] = vell_x
-        elif col == 1:
-            nou_t = str(item.text()).strip()
-            if not M.es_tipus_valid(nou_t):
-                self._pinta_marcadors()
-                return
-            tipus[round(vell, 6)] = nou_t
-        else:
-            txt = str(item.text()).strip()
-            k = round(vell, 6)
-            if txt:
-                textos[k] = txt
+        try:
+            if col == 0:
+                nou_t = float(str(item.text()).replace(",", "."))
+                if not (0.0 < nou_t < self._durada_wav() - 1e-3):
+                    raise ValueError("temps fora del tema")
+                nous = M.mou_registre(regs, vell.id, nou_t)
+            elif col == 1:
+                nou_tipus = str(item.text()).strip()
+                if not M.es_tipus_valid(nou_tipus):
+                    raise ValueError("tipus no vàlid")
+                if nou_tipus == M.TIPUS_COMPAS:
+                    self._edita_marcador_compas_llista(fila)
+                    return
+                text = ("" if nou_tipus in M.TIPUS_ANALISI
+                        else vell.text)
+                nous = [replace(m, tipus=nou_tipus, text=text)
+                        if m.id == vell.id else m for m in regs]
+                nous = M.normalitza_registres(nous)
             else:
-                textos.pop(k, None)
+                nous = [replace(m, text=str(item.text()).strip())
+                        if m.id == vell.id else m for m in regs]
+                nous = M.normalitza_registres(nous)
+        except ValueError as e:
+            self.log(f"marcador: {e}")
+            self._pinta_marcadors()
+            return
         self._undo_marca()
-        self.marcadors = marques
-        self.marcador_tipus = tipus
-        self.marcador_text = textos
+        self.marcadors_id = nous
+        self._sincronitza_marcadors_antics()
         self._undo_commit()
         self._pinta_marcadors()
-        try:
-            pipeline.desa_marcadors(
-                self._carpeta_acords(), self._marques_marcadors())
-        except OSError:
-            pass
+        if self._desa_marcadors_nous() is None:
+            self.log("marcadors: no s'han pogut desar")
 
     def _elimina_marcador_llista(self):
         """Elimina el marcador seleccionat a la llista (tecla Del)."""
@@ -586,18 +619,17 @@ class MarcadorsMixin:
         """Edita el compàs i la unitat d'un marcador des de la llista."""
         from app import dialegs
         from app import marcadors as M
-        marques = list(self.marcadors or ())
-        if not (0 <= int(fila) < len(marques)):
+        regs = self._registres_marcadors()
+        if not (0 <= int(fila) < len(regs)):
             return False
-        t = float(marques[int(fila)])
-        text = (getattr(self, "marcador_text", {}) or {}).get(round(t, 6), "")
-        comp = M.llegeix_compas(text) or self._metre_a_temps(t)
+        m = regs[int(fila)]
+        comp = M.llegeix_compas(m.text) or self._metre_a_temps(m.t)
         dlg = dialegs.DialegMarcadorCompas(
             self, num=comp[0], den=comp[1], unit=comp[2])
         if not dlg.exec_():
             return False
         num, den, unit = dlg.resultat()
-        return bool(self.afegeix_marcador_compas(t, num, den, unit))
+        return bool(self.afegeix_marcador_compas(m.t, num, den, unit))
 
     def _menu_marcador_llista(self, pos):
         """Menú contextual de la llista de marcadors."""
@@ -607,11 +639,10 @@ class MarcadorsMixin:
         if item is None:
             return
         fila = int(item.row())
-        marques = list(self.marcadors or ())
-        if not (0 <= fila < len(marques)):
+        regs = self._registres_marcadors()
+        if not (0 <= fila < len(regs)):
             return
-        t = float(marques[fila])
-        tipus = (self.marcador_tipus or {}).get(round(t, 6))
+        tipus = regs[fila].tipus
         menu = QMenu(self)
         act_edit = None
         if tipus == M.TIPUS_COMPAS:

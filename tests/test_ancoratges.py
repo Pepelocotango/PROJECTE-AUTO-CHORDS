@@ -52,6 +52,51 @@ class TestMarcadors(unittest.TestCase):
         self.assertEqual(M.normalitza_marcadors([3, 1.0, 1.0000001, 2], 10),
                          [1.0, 2.0, 3.0])
 
+    def test_model_registres_permet_diversos_tipus_al_mateix_temps(self):
+        r = M.afegeix_registre([], 3.45, "inici_analisi")
+        r = M.afegeix_registre(r, 3.45, "compas", "6/8|negra_punt")
+        r = M.afegeix_registre(r, 3.45, "marcador", "Text lliure")
+        self.assertEqual(len(r), 3)
+        self.assertEqual([m.t for m in r], [3.45, 3.45, 3.45])
+        self.assertEqual({m.tipus for m in r},
+                         {"inici_analisi", "compas", "marcador"})
+        self.assertEqual(next(m for m in r if m.tipus == "compas").text,
+                         "6/8|negra_punt")
+
+    def test_model_registres_rebutja_mateix_tipus_al_mateix_temps(self):
+        r = M.afegeix_registre([], 3.45, "marcador", "Un")
+        with self.assertRaises(ValueError):
+            M.afegeix_registre(r, 3.45, "marcador", "Dos")
+
+    def test_model_registres_inici_unic_reemplaca_conserva_id(self):
+        r = M.afegeix_registre([], 1.0, "inici_analisi")
+        ident = r[0].id
+        r = M.afegeix_registre(r, 2.0, "inici_analisi", reemplaca=True)
+        self.assertEqual(len(r), 1)
+        self.assertEqual(r[0].id, ident)
+        self.assertEqual(r[0].t, 2.0)
+
+    def test_model_registres_mou_un_sol_marcador(self):
+        r = M.afegeix_registre([], 3.45, "inici_analisi")
+        r = M.afegeix_registre(r, 3.45, "compas", "4/4|negra")
+        r = M.afegeix_registre(r, 3.45, "marcador", "Anotació")
+        ident = next(m.id for m in r if m.tipus == "marcador")
+        r = M.mou_registre(r, ident, 5.0)
+        self.assertEqual([m.t for m in r], [3.45, 3.45, 5.0])
+        self.assertEqual(next(m for m in r if m.tipus == "marcador").text,
+                         "Anotació")
+
+    def test_desa_i_llegeix_registres_amb_mateix_temps(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        r = M.afegeix_registre([], 3.45, "inici_analisi")
+        r = M.afegeix_registre(r, 3.45, "compas", "6/8|negra_punt")
+        r = M.afegeix_registre(r, 3.45, "seccio", "Tornada")
+        pipeline.desa_registres_marcadors(d, r)
+        r2 = pipeline.llegeix_registres_marcadors(d, 60.0)
+        self.assertEqual([(m.id, m.t, m.tipus, m.text) for m in r2],
+                         [(m.id, m.t, m.tipus, m.text) for m in r])
+
     def test_desa_i_llegeix_al_projecte(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)
@@ -72,6 +117,19 @@ class TestMarcadors(unittest.TestCase):
         self.assertEqual(pipeline.llegeix_marcadors_tipus(d),
                          {1.5: "marcador", 4.25: "seccio"})
         self.assertEqual(pipeline.llegeix_marcadors(d, 60.0), [1.5, 4.25])
+
+    def test_llegeix_registres_del_format_antic_amb_ids(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        ruta = os.path.join(d, pipeline.NOM_MARCADORS)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("t_s,tipus,text\n3.45,inici_analisi,\n"
+                    "3.45,compas,6/8|negra_punt\n")
+        r = pipeline.llegeix_registres_marcadors(d, 10.0)
+        self.assertEqual(len(r), 2)
+        self.assertEqual([m.tipus for m in r],
+                         ["inici_analisi", "compas"])
+        self.assertEqual(len({m.id for m in r}), 2)
 
     def test_tipus_i_text_ignoren_marcadors_normalitzats_fora(self):
         d = tempfile.mkdtemp()

@@ -22,6 +22,9 @@ class ExportMixin:
         """Marcadors vius amb tipus i text per a l'export MIDI."""
         if vr is None:
             return []
+        getter = getattr(vr, "_marques_marcadors", None)
+        if callable(getter):
+            return list(getter())
         tipus = dict(getattr(vr, "marcador_tipus", {}) or {})
         textos = dict(getattr(vr, "marcador_text", {}) or {})
         out = []

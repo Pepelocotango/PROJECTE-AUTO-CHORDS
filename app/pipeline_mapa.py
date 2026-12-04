@@ -91,49 +91,34 @@ def _files_marcadors(carpeta):
 
 
 def llegeix_marcadors(carpeta, durada=0.0):
-    """Llig els marcadors del projecte (llista de temps en segons).
-
-    Manté la signatura antiga (llista de floats). Els tipus i els textos es
-    lliguen amb `llegeix_marcadors_tipus` i `llegeix_marcadors_text`.
-    """
+    """Llig els marcadors com a llista de temps única (API antiga)."""
     from app import marcadors as _m
-    out = [float(p[0]) for p in _files_marcadors(carpeta)]
-    return _m.normalitza_marcadors(out, float(durada or 1e9))
-
-
-def _temps_marcadors_vius(carpeta):
-    """Temps normalitzats de la llista de marcadors del projecte."""
-    return {round(float(t), 6)
-            for t in llegeix_marcadors(carpeta, 0.0)}
+    regs = llegeix_registres_marcadors(carpeta, durada)
+    return _m.normalitza_marcadors([m.t for m in regs],
+                                   float(durada or 1e9))
 
 
 def llegeix_marcadors_tipus(carpeta):
-    """Llig el mapa temps→tipus dels marcadors (buit si no n'hi ha)."""
-    vius = _temps_marcadors_vius(carpeta)
+    """Llig el mapa temps→tipus (API antiga; el primer de cada temps)."""
+    from app import marcadors as _m
+    regs = llegeix_registres_marcadors(carpeta, 0.0)
+    vius = set(_m.normalitza_marcadors([m.t for m in regs], 1e9))
     out = {}
-    for parts in _files_marcadors(carpeta):
-        t = round(float(parts[0]), 6)
-        if t not in vius:
-            continue
-        tipus = parts[1].strip() if len(parts) > 1 else "seccio"
-        tipus = TIPUS_MARCADOR_ALIAS.get(tipus, tipus)
-        if tipus not in TIPUS_MARCADOR:
-            tipus = "marcador"
-        out[t] = tipus
+    for m in regs:
+        if m.t in vius:
+            out.setdefault(m.t, m.tipus)
     return out
 
 
 def llegeix_marcadors_text(carpeta):
-    """Llig el mapa temps→text dels marcadors (només els que tenen text)."""
-    vius = _temps_marcadors_vius(carpeta)
+    """Llig el mapa temps→text (API antiga; el primer de cada temps)."""
+    from app import marcadors as _m
+    regs = llegeix_registres_marcadors(carpeta, 0.0)
+    vius = set(_m.normalitza_marcadors([m.t for m in regs], 1e9))
     out = {}
-    for parts in _files_marcadors(carpeta):
-        t = round(float(parts[0]), 6)
-        if t not in vius:
-            continue
-        text = parts[2].strip() if len(parts) > 2 else ""
-        if text:
-            out[t] = text
+    for m in regs:
+        if m.t in vius and m.text:
+            out.setdefault(m.t, m.text)
     return out
 
 
@@ -176,3 +161,106 @@ def llegeix_tempo_map(carpeta, bpm, num, den, durada, log=None):
         for avís in avisos:
             log(f"Mapa de tempo: {avís}")
     return net
+
+
+# --- Model de marcadors amb ID (fase 2) -------------------------------------
+CAPCALERA_MARCADORS_ID = ("id", "t_s", "tipus", "text")
+
+
+def desa_registres_marcadors(carpeta, registres):
+    """Desa el model de marcadors amb ID (`id,t_s,tipus,text`)."""
+    if not carpeta:
+        return None
+    from app import marcadors as _m
+    registres = _m.normalitza_registres(registres)
+    ruta = os.path.join(str(carpeta), NOM_MARCADORS)
+
+    def _escriu(f):
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(CAPCALERA_MARCADORS_ID)
+        for m in registres:
+            w.writerow((int(m.id), f"{float(m.t):.6f}", m.tipus, m.text))
+
+    try:
+        escriu_atomic(ruta, _escriu)
+    except OSError:
+        return None
+    return ruta
+
+
+def llegeix_registres_marcadors(carpeta, durada=0.0):
+    """Llig marcadors amb ID; accepta també el CSV antic de 2/3 columnes.
+
+    Els fitxers antics reben IDs deterministes en ordre de fitxer. Els tipus
+    desconeguts cauen a `marcador`; les files fora de la durada es descarten.
+    """
+    if not carpeta:
+        return []
+    from app import marcadors as _m
+    ruta = os.path.join(str(carpeta), NOM_MARCADORS)
+    try:
+        with open(ruta, encoding="utf-8", newline="") as f:
+            files = list(csv.reader(f))
+    except OSError:
+        return []
+    if not files:
+        return []
+    cap = [str(c).strip().lower() for c in files[0]]
+    te_id = "id" in cap and "t_s" in cap
+    if te_id:
+        idx_id = cap.index("id")
+        idx_t = cap.index("t_s")
+        idx_tip = cap.index("tipus") if "tipus" in cap else None
+        idx_txt = cap.index("text") if "text" in cap else None
+        dades = files[1:]
+    else:
+        idx_id = None
+        idx_t = 0
+        idx_tip = 1
+        idx_txt = 2
+        # La capçalera antiga (`t_s,tipus,text`) també es descarta.
+        dades = files[1:] if cap and cap[0].startswith("t_") else files
+    durada = float(durada or 0.0)
+    parcials = []
+    usats = set()
+    for parts in dades:
+        if not parts or not str(parts[idx_t]).strip():
+            continue
+        try:
+            t = float(parts[idx_t])
+        except (ValueError, IndexError):
+            continue
+        if t < 0 or (durada > 0 and t > durada + 1e-6):
+            continue
+        tipus = (str(parts[idx_tip]).strip()
+                 if idx_tip is not None and idx_tip < len(parts) else "seccio")
+        tipus = TIPUS_MARCADOR_ALIAS.get(tipus, tipus)
+        if tipus not in _m.TIPUS_VALIDS:
+            tipus = "marcador"
+        text = (str(parts[idx_txt]).strip()
+                if idx_txt is not None and idx_txt < len(parts) else "")
+        ident = None
+        if idx_id is not None and idx_id < len(parts):
+            try:
+                ident = int(parts[idx_id])
+            except (TypeError, ValueError):
+                ident = None
+        if ident is not None and ident > 0 and ident not in usats:
+            usats.add(ident)
+        else:
+            ident = None
+        parcials.append((ident, t, tipus, text))
+    seguent = max(usats, default=0) + 1
+    out = []
+    for ident, t, tipus, text in parcials:
+        if ident is None:
+            while seguent in usats:
+                seguent += 1
+            ident = seguent
+            usats.add(ident)
+            seguent += 1
+        try:
+            out.append(_m.Marcador(ident, t, tipus, text))
+        except ValueError:
+            continue
+    return _m.normalitza_registres(out)

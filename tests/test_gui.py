@@ -6654,6 +6654,26 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         self.assertEqual(d.sp_tol.value(), 500)
         d.deleteLater()
 
+    def test_dialeg_marcador_te_tots_els_tipus_i_camps(self):
+        d = dialegs.DialegMarcador(
+            None, num=6, den=8, unit="negra_punt", pos=3.5)
+        tipus = [d.cb_tipus.itemData(i) for i in range(d.cb_tipus.count())]
+        self.assertEqual(tipus, [
+            "marcador", "seccio", "inici_analisi", "final_analisi",
+            "compas"])
+        self.assertEqual(d.tipus(), "marcador")
+        d.ed_text.setText("Anotació")
+        self.assertEqual(d.resultat()["text"], "Anotació")
+        d.cb_tipus.setCurrentIndex(d.cb_tipus.findData("seccio"))
+        self.assertEqual(d.resultat()["tipus"], "seccio")
+        d.cb_tipus.setCurrentIndex(d.cb_tipus.findData("inici_analisi"))
+        self.assertNotIn("text", d.resultat())
+        d.cb_tipus.setCurrentIndex(d.cb_tipus.findData("compas"))
+        self.assertEqual(d.resultat(), {
+            "tipus": "compas", "num": 6, "den": 8,
+            "unit": "negra_punt"})
+        d.deleteLater()
+
     def test_dialeg_marcador_compas_filtra_unitats(self):
         d = dialegs.DialegMarcadorCompas(
             None, num=6, den=8, unit="negra_punt")
@@ -7888,9 +7908,14 @@ class TestTempoPerTramsGui(unittest.TestCase):
         w.b_mode_beats.click()
         self.assertTrue(getattr(vr, "_beat_edit", False))
         self.assertTrue(w.b_edita_beats.isChecked())
+        self.assertFalse(vr.timeline._grid.isVisible())
         w.b_mode_bpm.click()
         self.assertFalse(getattr(vr, "_beat_edit", False))
         self.assertFalse(w.b_edita_beats.isChecked())
+        self.assertTrue(vr.timeline._grid.isVisible())
+        w.b_mode_beats.click()
+        w.b_mode_lliure.click()
+        self.assertTrue(vr.timeline._grid.isVisible())
 
     def test_preview_cancel_la_no_aplica_el_mapa(self):
         w = self.w
@@ -8389,10 +8414,104 @@ class TestAncoratgesFinestra(unittest.TestCase):
         self.w._canvia_snap()
         self.w._beats_actuals = None
         vr.pos = 1.202
-        with patch.object(self.w, "_missatge_info") as info:
+        class _Dlg:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return True
+
+            def resultat(self):
+                return {"tipus": "marcador", "text": ""}
+
+        with patch.object(self.w, "_missatge_info") as info, \
+                patch("app.dialegs.DialegMarcador", _Dlg):
             self.assertTrue(self.w._marcador_cursor())
         self.assertAlmostEqual(vr.marcadors[0], 1.202, places=6)
         self.assertEqual(info.call_count, 0)
+
+    def test_marcador_cursor_guarda_el_text_del_dialeg(self):
+        vr = self.w.visor_ref
+        self.w.tb_snap.setChecked(False)
+        self.w._canvia_snap()
+        vr.pos = 2.5
+
+        class _Dlg:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return True
+
+            def resultat(self):
+                return {"tipus": "seccio", "text": "Tornada"}
+
+        with patch("app.dialegs.DialegMarcador", _Dlg):
+            self.assertTrue(self.w._marcador_cursor())
+        self.assertEqual(vr.marcador_tipus[2.5], "seccio")
+        self.assertEqual(vr.marcador_text[2.5], "Tornada")
+
+    def test_marcador_cursor_crea_inici_analisi_i_compas(self):
+        vr = self.w.visor_ref
+        self.w.tb_snap.setChecked(False)
+        self.w._canvia_snap()
+
+        class _DlgInici:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return True
+
+            def resultat(self):
+                return {"tipus": "inici_analisi"}
+
+        vr.pos = 2.0
+        with patch("app.dialegs.DialegMarcador", _DlgInici):
+            self.assertTrue(self.w._marcador_cursor())
+        self.assertEqual(vr.marcador_tipus[2.0], "inici_analisi")
+
+        class _DlgCompas:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return True
+
+            def resultat(self):
+                return {"tipus": "compas", "num": 6, "den": 8,
+                        "unit": "negra_punt"}
+
+        vr.pos = 3.0
+        with patch("app.dialegs.DialegMarcador", _DlgCompas):
+            self.assertTrue(self.w._marcador_cursor())
+        self.assertEqual(vr.marcador_tipus[3.0], "compas")
+        self.assertEqual(vr.marcador_text[3.0], "6/8|negra_punt")
+
+    def test_diversos_marcadors_al_mateix_temps_a_la_ui(self):
+        vr = self.w.visor_ref
+        vr.marcadors_id = []
+        vr.marcadors = []
+        vr.marcador_tipus = {}
+        vr.marcador_text = {}
+        vr._pinta_marcadors()
+        self.assertTrue(vr.afegeix_marcador_compas(
+            3.45, 6, 8, "negra_punt"))
+        self.assertTrue(vr.afegeix_marcador_lliure(
+            3.45, "marcador", "Text lliure"))
+        self.assertTrue(self.w._marca_analisi_temps("inici_analisi", 3.45))
+        regs = vr._registres_marcadors()
+        self.assertEqual(len(regs), 3)
+        self.assertEqual([m.t for m in regs], [3.45, 3.45, 3.45])
+        self.assertEqual([m.tipus for m in regs],
+                         ["inici_analisi", "compas", "marcador"])
+        self.assertEqual(vr.llista_marcadors.rowCount(), 3)
+        ident = next(m.id for m in regs if m.tipus == "marcador")
+        self.assertTrue(vr._mou_marcador(3.45, 4.0, ident))
+        regs = vr._registres_marcadors()
+        self.assertEqual([m.t for m in regs], [3.45, 3.45, 4.0])
+        self.assertEqual(next(m for m in regs if m.id == ident).text,
+                         "Text lliure")
 
     def test_beats_antics_no_es_hereten_en_carregar_projecte(self):
         self.w._beats_actuals = {"beats": [1.0, 2.0], "downbeats": []}
@@ -9723,7 +9842,19 @@ class TestAncoratgesFinestra(unittest.TestCase):
             QTest.qWait(400)
             pos = float(vr.pos)
             self.assertGreater(pos, 0.05)       # el cursor s'ha mogut
-            self.assertTrue(self.w._marcador_cursor())
+
+            class _Dlg:
+                def __init__(self, *a, **k):
+                    pass
+
+                def exec_(self):
+                    return True
+
+                def resultat(self):
+                    return {"tipus": "marcador", "text": ""}
+
+            with patch("app.dialegs.DialegMarcador", _Dlg):
+                self.assertTrue(self.w._marcador_cursor())
             vr.play_stop()
         self.assertAlmostEqual(vr.marcadors[0], pos, places=1)
 

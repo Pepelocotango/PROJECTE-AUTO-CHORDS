@@ -122,22 +122,18 @@ class LlistesMixin:
             t.setCurrentCell(cur, 0)
 
     def _omple_llista_marcadors(self):
-        """Taula de marcadors: temps i tipus, preservant la fila."""
+        """Taula de marcadors amb ID, preservant la fila."""
         t = getattr(self, "llista_marcadors", None)
         if t is None:
             return
         cur = t.currentRow()
-        marques = list(getattr(self, "marcadors", None) or ())
-        tipus = dict(getattr(self, "marcador_tipus", None) or {})
-        textos = dict(getattr(self, "marcador_text", None) or {})
+        regs = self._registres_marcadors()
+        self._omplint_marcadors = True
         t.blockSignals(True)
         try:
-            t.setRowCount(len(marques))
-            for i, m in enumerate(marques):
-                mt = float(m)
-                vals = (f"{mt:.3f}",
-                        tipus.get(round(mt, 6), "marcador"),
-                        textos.get(round(mt, 6), ""))
+            t.setRowCount(len(regs))
+            for i, m in enumerate(regs):
+                vals = (f"{m.t:.3f}", m.tipus, m.text)
                 for c, v in enumerate(vals):
                     it = t.item(i, c)
                     if it is None:
@@ -151,15 +147,16 @@ class LlistesMixin:
                         it.setText(v)
         finally:
             t.blockSignals(False)
+            self._omplint_marcadors = False
         if 0 <= cur < t.rowCount():
             t.setCurrentCell(cur, 0)
 
     def _salt_marcador(self, item):
         """Clic a la llista de marcadors: hi porta el cursor."""
         row = self.llista_marcadors.row(item)
-        marques = list(getattr(self, "marcadors", None) or ())
-        if 0 <= row < len(marques):
-            self.ves_a(float(marques[row]))
+        regs = self._registres_marcadors()
+        if 0 <= row < len(regs):
+            self.ves_a(float(regs[row].t))
             self.timeline.ensure_cursor_visible()
 
     def _salt_tempo(self, item):

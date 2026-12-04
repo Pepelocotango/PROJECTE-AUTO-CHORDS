@@ -5,6 +5,48 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Marcadors amb ID al visor i a la UI (fase 2, 2026-12-04)
+- El visor carrega i desa `marcadors.csv` amb `id,t_s,tipus,text`.
+- La llista de marcadors mostra **una fila per registre**: al mateix instant poden
+  conviure `inici_analisi`, `compas`, `marcador` i `seccio`.
+- Moure, editar o eliminar des de la llista afecta **només eixe ID**.
+- El diàleg `M` crea el tipus triat sense convertir ni esborrar els altres tipus
+  del mateix instant.
+- Rang d’anàlisi, regions de compàs, guia i export MIDI passen a llegir el model
+  amb ID.
+- Edició d’àudio d’extrems i quadratura traslladen o retallen els registres
+  conservant els IDs.
+- Limitació coneguda: l’arrossegament directe del timeline continua movent el
+  primer registre d’un instant si n’hi ha diversos; la llista permet moure’ls
+  individualment.
+
+### Afegit — Model de marcadors amb ID (fase 1, 2026-12-04)
+- Nou model pur `Marcador(id, t, tipus, text)` a `app/marcadors.py`, amb
+  categories (`analisi`, `compas`, `anotacio`) i validacions:
+  - un sol `inici_analisi` i un sol `final_analisi` globals;
+  - com a màxim un marcador per `(temps, tipus)`;
+  - diversos tipus diferents poden compartir el mateix instant.
+- Funcions d’alta, baixa, moviment individual per ID, normalització, rang
+  d’anàlisi i regions de compàs sobre registres amb ID.
+- Persistència nova `id,t_s,tipus,text` i lectura tolerant del CSV antic de
+  2/3 columnes (`t_s,tipus,text`).
+- Exportador MIDI adaptat via `registres_a_tuples`: dos marcadors de text al
+  mateix instant poden generar dos markers MIDI al mateix tick.
+- Encara no s’ha connectat a la UI ni al model viu del visor.
+
+### Canviat — `M` obri un diàleg per crear qualsevol tipus de marcador (2026-12-04)
+- `M` i **Analitza ▸ Afegeix un marcador…** ja no creen un marcador lliure
+  directament: obrin un diàleg amb tots els tipus (`marcador`, `seccio`,
+  `inici_analisi`, `final_analisi`, `compas`).
+- Segons el tipus, el diàleg permet editar el **text**, no demana res més per a
+  inici/final d’anàlisi, o mostra **x/x + unitat de pols** per al compàs.
+- Els marcadors de text guarden el contingut al CSV i a l’undo.
+
+### Canviat — El mode Beats amaga la graella de compassos (2026-12-04)
+- En activar **Beats** al selector de vista, s’amaga la graella de
+  compassos/subdivisions i queden visibles només les línies de beats.
+- En tornar a **BPM · compàs** o **hh:mm:ss**, la graella torna a aparéixer.
+
 ### Canviat — Motor de beats per defecte: `qm_beats` (2026-12-04)
 - El motor per defecte de `Analitza beats, downbeats i BPM`, `Beats A–B`,
   `Beats del clip` i `Detecta el tempo per trams` és **Queen Mary només

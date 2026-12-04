@@ -12,7 +12,7 @@ _ = _temporals
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from app import mapa_tempo, pipeline, tempo_midi  # noqa: E402
+from app import mapa_tempo, marcadors as M, pipeline, tempo_midi  # noqa: E402
 
 
 class TestTempoMidi(unittest.TestCase):
@@ -66,6 +66,26 @@ class TestTempoMidi(unittest.TestCase):
             tempo_midi.tick_a_segons(info, 4800), 6.0, places=6)
         self.assertAlmostEqual(
             tempo_midi.tick_a_segons(info, info["end_tick"]), 8.0, places=6)
+
+    def test_exporta_diversos_marcadors_al_mateix_temps(self):
+        r = M.afegeix_registre([], 2.0, "inici_analisi")
+        r = M.afegeix_registre(r, 2.0, "compas", "4/4|negra")
+        r = M.afegeix_registre(r, 2.0, "marcador", "Anotació")
+        r = M.afegeix_registre(r, 2.0, "seccio", "Tornada")
+        ruta = os.path.join(tempfile.mkdtemp(), tempo_midi.NOM_MAPA_MIDI)
+        trams = [mapa_tempo.TramMapa(0.0, 8.0, 120.0, "normal", "4/4")]
+        tempo_midi.desa_mapa_midi(ruta, trams,
+                                  marques=M.registres_a_tuples(r))
+        info = tempo_midi.llegeix_mapa_midi(ruta)
+        textos = [e["text"] for e in info["markers"]]
+        self.assertIn("Anotació", textos)
+        self.assertIn("Tornada", textos)
+        self.assertNotIn("Inici", textos)
+        self.assertNotIn("Compàs", textos)
+        tick = [e["tick"] for e in info["markers"] if e["text"] == "Tornada"][0]
+        self.assertEqual(
+            [e["tick"] for e in info["markers"] if e["text"] == "Anotació"],
+            [tick])
 
     def test_exporta_total_inclou_mapa_midi(self):
         td = tempfile.mkdtemp()

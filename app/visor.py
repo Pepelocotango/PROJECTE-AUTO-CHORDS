@@ -4,6 +4,7 @@
 # Ús: .venv/bin/python -m app.visor tema.wav [--acords acords.csv] [--abc estructura_ABC.csv] [--bpm 138] [--bpb 4]
 import argparse
 import copy
+from dataclasses import replace
 import logging
 import os
 import re
@@ -189,9 +190,14 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         # s'ajusta a N enter a cada tap, però bloquejar-lo faria perdre el pols.
         self._tap_en_curs = False
         self._refresca_tempo_map()
-        # Marcadors humans (inici de compàs marcat a mà, en viu)
-        self.marcadors = pipeline.llegeix_marcadors(
+        # Marcadors humans: model amb ID (i camps antics derivats per
+        # compatibilitat mentre es completa la migració de la UI).
+        self.marcadors_id = pipeline.llegeix_registres_marcadors(
             self._carpeta_acords(), self._durada_wav())
+        self.marcadors = []
+        self.marcador_tipus = {}
+        self.marcador_text = {}
+        self._sincronitza_marcadors_antics()
         self.qm_beats = []
         self.qm_downbeats = []
         self.qm_onsets = []
@@ -205,10 +211,6 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.snap_mode = ""
         # Candaus de protecció del mapa de tempo (estat de sessió).
         self.bloquejos_tempo = {"bpm": False, "n": False, "compas": False}
-        self.marcador_tipus = pipeline.llegeix_marcadors_tipus(
-            self._carpeta_acords())
-        self.marcador_text = pipeline.llegeix_marcadors_text(
-            self._carpeta_acords())
         # Els projectes vells poden portar fronteres de tempo fora de compàs.
         # No es rebutgen en carregar, però l'usuari ha de saber que eixe mapa
         # no complirà la regla de beats sencers fins que l'edite.
@@ -1158,6 +1160,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             "tempo_trams": copy.deepcopy(list(self.tempo_trams or [])),
             # Els marcadors humans també es desfan (es creen amb `+` en viu).
             "marcadors": list(getattr(self, "marcadors", []) or []),
+            "marcadors_id": copy.deepcopy(self._registres_marcadors()),
             "marcador_tipus": dict(getattr(self, "marcador_tipus", {}) or {}),
             "marcador_text": dict(getattr(self, "marcador_text", {}) or {}),
             "qm_beats": list(getattr(self, "qm_beats", []) or []),
@@ -1176,7 +1179,13 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         for k in ("bpm", "bpb", "beat_type", "tempo_fix"):
             if temps.get(k) is not None:
                 setattr(self, k, temps[k])
-        if "marcadors" in temps and temps.get("marcadors") is not None:
+        if "marcadors_id" in temps:
+            self.marcadors_id = copy.deepcopy(
+                list(temps.get("marcadors_id") or []))
+            self._sincronitza_marcadors_antics()
+            self._pinta_marcadors()
+        elif "marcadors" in temps and temps.get("marcadors") is not None:
+            self.marcadors_id = []
             self.marcadors = list(temps["marcadors"])
             self.marcador_tipus = dict(temps.get("marcador_tipus") or {})
             self.marcador_text = dict(temps.get("marcador_text") or {})
@@ -1379,14 +1388,19 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             model["seccions"], model["bpm"], self.log,
             lliure=not self.tempo_fix, bpb=model["bpb"], mapa=mapa)
         pipeline.desa_tempo_map(carpeta, model["trams"])
-        tipus = dict(model.get("marcador_tipus") or {})
-        textos = dict(model.get("marcador_text") or {})
-        marques = [
-            (m, tipus.get(round(float(m), 6), "seccio"),
-             textos.get(round(float(m), 6), ""))
-            for m in (model["marcadors"] or ())]
-        if pipeline.desa_marcadors(carpeta, marques) is None:
-            raise OSError("no s'han pogut desar els marcadors")
+        rid = model.get("marcadors_id")
+        if rid is not None:
+            if pipeline.desa_registres_marcadors(carpeta, rid) is None:
+                raise OSError("no s'han pogut desar els marcadors")
+        else:
+            tipus = dict(model.get("marcador_tipus") or {})
+            textos = dict(model.get("marcador_text") or {})
+            marques = [
+                (m, tipus.get(round(float(m), 6), "seccio"),
+                 textos.get(round(float(m), 6), ""))
+                for m in (model["marcadors"] or ())]
+            if pipeline.desa_marcadors(carpeta, marques) is None:
+                raise OSError("no s'han pogut desar els marcadors")
         return ("acords.csv", "estructura_ABC.csv",
                 pipeline.NOM_MAPA_TEMPO, pipeline.NOM_MARCADORS)
 
@@ -1542,6 +1556,14 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                         self.qm_downbeats = list(
                             tr.get("qm_downbeats") or [])
                         self.qm_onsets = list(tr.get("qm_onsets") or [])
+                    rid = tr.get("marcadors_id")
+                    if rid is not None:
+                        self.marcadors_id = copy.deepcopy(list(rid))
+                        self._sincronitza_marcadors_antics()
+                    else:
+                        # Camí antic: reconstruïm IDs des dels camps.
+                        self.marcadors_id = []
+                        self._registres_marcadors()
                     self._refresca_ui_audio()
                     self._publica_model_audio(model_tmp, noms, wav_temporal)
                 except Exception:
@@ -1586,6 +1608,25 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             tr["bpb"] = int(tr["trams"][0][3])
             tr["beat_type"] = int(tr["trams"][0][4])
 
+    def _transforma_registres_audio(self, operacio, delta, durada_nova):
+        """Desplaça els registres amb ID per a una edició d'extrem simple."""
+        from . import marcadors as M
+        durada_nova = float(durada_nova)
+        out = []
+        for m in self._registres_marcadors():
+            t = float(m.t)
+            if operacio == "silenci_inici":
+                t += float(delta)
+            elif operacio == "retalla_inici":
+                if t < float(delta) - 1e-9:
+                    continue
+                t -= float(delta)
+            elif operacio == "retalla_final":
+                if t > durada_nova + 1e-9:
+                    continue
+            out.append(replace(m, t=t))
+        return M.normalitza_registres(out)
+
     def _on_audio_edit_requested(self, operacio, frames):
         """Aplica una edició d'extrem com una sola acció d'àudio + model."""
         try:
@@ -1601,6 +1642,11 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                 marcador_text=self.marcador_text)
             if operacio == audio_edit.RETALLA_FINAL:
                 tr["durada"] = delta
+            tr["marcadors_id"] = self._transforma_registres_audio(
+                {audio_edit.SILENCI_INICI: "silenci_inici",
+                 audio_edit.RETALLA_INICI: "retalla_inici",
+                 audio_edit.RETALLA_FINAL: "retalla_final"}.get(operacio, ""),
+                delta, tr["durada"])
             if operacio == audio_edit.RETALLA_INICI:
                 delta_beats = -delta
             elif operacio == audio_edit.SILENCI_INICI:
@@ -1621,6 +1667,36 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             self.log(f"edició d'àudio ERROR: {e}")
             self.infoMissatge.emit(f"No s'ha pogut editar l'àudio: {e}")
 
+    def _transforma_registres_extrems(self, pla, durada_nova):
+        """Desplaça IDs segons el pla d'extrems i reafig inici/final."""
+        from . import marcadors as M
+        durada_nova = float(durada_nova)
+        delta = (float(pla.get("delta_ini", 0.0))
+                 if pla.get("aplica_inici") else 0.0)
+        out = []
+        for m in self._registres_marcadors():
+            t = float(m.t) + delta
+            if t < -1e-9 or t > durada_nova + 1e-9:
+                continue
+            out.append(replace(m, t=max(0.0, t)))
+        extrems = []
+        if pla.get("aplica_inici"):
+            extrems.append((float(pla.get("target_ini", 0.0)),
+                            "inici_analisi"))
+        if pla.get("aplica_final"):
+            extrems.append((float(pla.get("target_final_point",
+                                          pla.get("target_fi", durada_nova))),
+                            "final_analisi"))
+        for pos, tipus in extrems:
+            pos = round(max(0.0, min(pos, durada_nova)), 6)
+            if pos < 0.0 or pos > durada_nova + 1e-9:
+                continue
+            # La quadratura marca l'extrem: substituïx el que hi haguera
+            # exactament en eixe punt (com el comportament històric).
+            out = [m for m in out if abs(m.t - pos) > 1e-6]
+            out = M.afegeix_registre(out, pos, tipus, reemplaca=True)
+        return M.normalitza_registres(out)
+
     def aplica_quadratura_extrems(self, pla):
         """Aplica un pla d'inici/final; llança si alguna validació falla."""
         if not (pla.get("aplica_inici") or pla.get("aplica_final")):
@@ -1634,6 +1710,8 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                 marcador_tipus=self.marcador_tipus,
                 marcador_text=self.marcador_text)
             self._marca_extrems_quadratura(tr, pla)
+            tr["marcadors_id"] = self._transforma_registres_extrems(
+                pla, tr["durada"])
             delta_beats = (float(pla.get("delta_ini", 0.0))
                            if pla.get("aplica_inici") else 0.0)
             (tr["qm_beats"], tr["qm_downbeats"],
@@ -1671,13 +1749,7 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
         self.timeline.set_data(self.acords, self.seccions)
         self._aplica_temps(temps)
         # Els marcadors també es desfan/refan: el CSV ha de seguir el model.
-        tipus = dict(getattr(self, "marcador_tipus", {}) or {})
-        textos = dict(getattr(self, "marcador_text", {}) or {})
-        marques = [(m, tipus.get(round(float(m), 6), "seccio"),
-                    textos.get(round(float(m), 6), ""))
-                   for m in (self.marcadors or ())]
-        carpeta = self._carpeta_acords()
-        if carpeta and pipeline.desa_marcadors(carpeta, marques) is None:
+        if self._desa_marcadors_nous() is None:
             self.log("undo/refer: no s'han pogut desar els marcadors")
         if audio_meta and audio_meta[2]:
             self.timeline.set_position(self.pos, emit=False, snap=False)

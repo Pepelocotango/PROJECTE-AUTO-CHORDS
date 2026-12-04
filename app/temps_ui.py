@@ -148,10 +148,14 @@ class TempsMixin:
                     self.b_edita_beats.setChecked(True)
                 if hasattr(self, "b_mode_beats"):
                     self.b_mode_beats.setChecked(True)
+                if hasattr(vr, "timeline"):
+                    vr.timeline.set_grid_visible(False)
             elif (hasattr(self, "b_mode_beats")
                   and self.b_mode_beats.isChecked()
                   and hasattr(self, "b_mode_bpm")):
                 self.b_mode_bpm.setChecked(True)
+                if hasattr(vr, "timeline"):
+                    vr.timeline.set_grid_visible(True)
 
     def _canvia_mode_graella(self, mode):
         """Canvia la vista de graella: Temps, Beats o BPM/compàs."""
@@ -185,6 +189,11 @@ class TempsMixin:
             self.barra_temps.setVisible(bool(bpm_compas))
         self.tempo_fix.setChecked(bool(bpm_compas))
         self._actualitza_metro_ui()
+        vr = getattr(self, "visor_ref", None)
+        if vr is not None and hasattr(vr, "timeline"):
+            visible = not (hasattr(self, "b_mode_beats")
+                           and self.b_mode_beats.isChecked())
+            vr.timeline.set_grid_visible(visible)
 
     def _aplica_parametres_temps(self, ignora_bloquejos=False):
         """Aplica BPM/compàs al VISOR, al clip de tempo objectiu.

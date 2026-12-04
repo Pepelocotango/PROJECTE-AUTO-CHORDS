@@ -209,7 +209,7 @@ class MenusMixin:
         self._act(m, "Detecta el mapa de tempo (per beats)…", "",
                   self._detecta_tempo_mapa)
         m.addSeparator()
-        self._act(m, "Afegeix un marcador (M)", "",
+        self._act(m, "Afegeix un marcador… (M)", "",
                   self._marcador_cursor)
         self._act(m, "Marca un canvi de compàs…", "",
                   self._marca_canvi_compas_cursor)

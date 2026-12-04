@@ -1465,11 +1465,16 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                 (float(t[0]), float(t[1]), int(t[3]), int(t[4]),
                  vr.unitat_de_tram(t), getattr(t, "agrupacio", "") or "")
                 for t in body_trams]
-            marques_regions = marcadors_mod.regions_compas(
-                getattr(vr, "marcadors", ()),
-                getattr(vr, "marcador_tipus", {}) or {},
-                getattr(vr, "marcador_text", {}) or {},
-                durada, t0=t0_reg, t1=t1_reg)
+            getter = getattr(vr, "_registres_marcadors", None)
+            if callable(getter):
+                marques_regions = marcadors_mod.regions_compas_registres(
+                    getter(), durada, t0=t0_reg, t1=t1_reg)
+            else:
+                marques_regions = marcadors_mod.regions_compas(
+                    getattr(vr, "marcadors", ()),
+                    getattr(vr, "marcador_tipus", {}) or {},
+                    getattr(vr, "marcador_text", {}) or {},
+                    durada, t0=t0_reg, t1=t1_reg)
             raw_regions = marcadors_mod.combina_regions_compas(
                 marques_regions, clip_regions, t0_reg, t1_reg)
             meter_regions = tempo_mod.normalitza_regions_compas(

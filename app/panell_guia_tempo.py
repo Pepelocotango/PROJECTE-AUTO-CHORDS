@@ -320,8 +320,12 @@ class PanellGuiaRapida(QWidget):
                 parts.append(f"<b>Mapa:</b> {len(trams)} tram(s)")
             else:
                 parts.append("<b>Mapa:</b> sense mapa")
-            tipus = getattr(vr, "marcador_tipus", {}) or {}
-            n_compas = sum(1 for tp in tipus.values() if tp == "compas")
+            getter = getattr(vr, "_registres_marcadors", None)
+            if callable(getter):
+                n_compas = sum(1 for m in getter() if m.tipus == "compas")
+            else:
+                tipus = getattr(vr, "marcador_tipus", {}) or {}
+                n_compas = sum(1 for tp in tipus.values() if tp == "compas")
             parts.append(f"<b>Canvis de compàs:</b> {n_compas}")
         else:
             parts.append("<b>Visor:</b> sense àudio carregat")

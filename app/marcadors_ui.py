@@ -113,59 +113,62 @@ class MarcadorsMixin:
         return bool(vr.afegeix_marcador_compas(t, num, den, unit))
 
     def _marcador_cursor(self):
-        """M: crea un marcador lliure al cursor."""
+        """M: obri el diàleg per crear el marcador que trie l'usuari."""
+        from app import dialegs
+        from app import marcadors as M
         vr = getattr(self, "visor_ref", None)
         if vr is None:
             return False
         t = self._t_from_cursor_ui()
         if t is None:
             return False
-        ok = bool(vr.afegeix_marcador_lliure(t))
+        num, den, unit = self._metre_a_temps(t)
+        dlg = dialegs.DialegMarcador(
+            self, num=num, den=den, unit=unit, pos=t)
+        if not dlg.exec_():
+            return False
+        res = dlg.resultat()
+        tipus = res.get("tipus")
+        if tipus == M.TIPUS_COMPAS:
+            ok = bool(vr.afegeix_marcador_compas(
+                t, int(res.get("num", num)), int(res.get("den", den)),
+                res.get("unit", unit)))
+        elif tipus in M.TIPUS_ANALISI:
+            ok = bool(self._marca_analisi_temps(tipus, t))
+        else:
+            ok = bool(vr.afegeix_marcador_lliure(
+                t, tipus=tipus, text=res.get("text", "")))
         self.registra(
-            f"Marcador lliure a {t:.3f}s" if ok
+            f"Marcador {tipus} a {t:.3f}s" if ok
             else f"No s'ha afegit el marcador a {t:.3f}s")
         return ok
 
     def _marca_analisi_temps(self, tipus, t):
-        """Marca inici/final d'anàlisi en un temps concret (únic)."""
+        """Marca inici/final d'anàlisi amb el model d'IDs (únic global)."""
         from app import marcadors as M
-        from app import pipeline
         vr = getattr(self, "visor_ref", None)
         if vr is None or tipus not in M.TIPUS_ANALISI:
             return False
         t = float(t)
         if not (0.0 < t < vr._durada_wav() - 1e-3):
             return False
-        abans = list(vr.marcadors or ())
-        tipos = dict(vr.marcador_tipus or {})
-        marques = [float(x) for x in abans
-                   if tipos.get(round(float(x), 6)) != tipus]
-        propi = [float(x) for x in marques
-                 if abs(float(x) - t) < M.SEPARACIO_MIN]
-        if propi:
-            final_t = min(propi, key=lambda x: abs(x - t))
-        else:
-            marques = M.afegeix(marques, t, vr._durada_wav())
-            if not marques:
-                return False
-            final_t = min(marques, key=lambda x: abs(float(x) - t))
-        tipos = {round(float(x), 6): tp for x, tp in tipos.items()
-                 if tp != tipus}
-        tipos[round(float(final_t), 6)] = tipus
+        try:
+            nous = M.afegeix_registre(
+                vr._registres_marcadors(), t, tipus, reemplaca=True)
+        except ValueError as e:
+            self.registra(f"marcador d'anàlisi: {e}")
+            return False
         if hasattr(vr, "_undo_marca"):
             vr._undo_marca()
-        vr.marcadors = M.normalitza_marcadors(marques, vr._durada_wav())
-        vr.marcador_tipus = tipos
+        vr.marcadors_id = nous
+        vr._sincronitza_marcadors_antics()
         if hasattr(vr, "_undo_commit"):
             vr._undo_commit()
         if hasattr(vr, "_pinta_marcadors"):
             vr._pinta_marcadors()
-        try:
-            pipeline.desa_marcadors(
-                vr._carpeta_acords(), vr._marques_marcadors())
-        except OSError:
-            pass
-        self.registra(f"{tipus} a {final_t:.3f}s")
+        if hasattr(vr, "_desa_marcadors_nous"):
+            vr._desa_marcadors_nous()
+        self.registra(f"{tipus} a {t:.3f}s")
         return True
 
     def _marca_analisi_cursor(self, tipus):
