@@ -5840,6 +5840,29 @@ class TestValidacioTempoVisor(_vista_segueix_model___Base):
         finally:
             v.close()
 
+    def test_fix_compas_4_4_en_clip_curt_deriva_bpm(self):
+        """2/4 N=1 en 2,043 s → 4/4 imposa N=1 i BPM≈117,454."""
+        from app import mapa_tempo
+        v = _vista_segueix_model___visor()
+        try:
+            dur = 2.043356
+            v.tempo_trams = [
+                mapa_tempo.TramMapa(0.0, dur, 58.726918, "normal", "2/4",
+                                    "", 1.0, "negra"),
+                mapa_tempo.TramMapa(dur, dur + 20.0, 117.350372, "normal",
+                                    "4/4", "", 9.0, "negra")]
+            v._focus_editor("tempo", 0)
+            v.ed_fam.setText("4/4")
+            v.ed_compas_fix.click()
+            tr = v.tempo_trams[0]
+            self.assertEqual(tr.compassos, "4/4")
+            self.assertAlmostEqual(float(tr.n), 1.0, 6)
+            self.assertAlmostEqual(float(tr.bpm), 4.0 * 60.0 / dur, 6)
+            self.assertAlmostEqual(float(tr.fi), dur, 6)
+            self.assertAlmostEqual(float(v.tempo_trams[1].ini), dur, 6)
+        finally:
+            v.close()
+
     def test_fix_n_infereix_compas_sense_qm(self):
         """N fix busca compàs que conserve el BPM; no cal QM."""
         from app import mapa_tempo

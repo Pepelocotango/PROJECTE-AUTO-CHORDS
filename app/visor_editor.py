@@ -304,9 +304,10 @@ class EditorMixin:
             n = float(n_obj)
             bpm = float(tr.bpm)
         else:
-            n = int(round(n_obj))
-            if n < 1:
-                raise ValueError("N ha de ser com a mínim 1.")
+            # El compàs triat mana. Si el clip físic no arriba ni a un
+            # compàs (n_obj < 0,5), s'imposa N=1 i es deriva el BPM que
+            # encaixa en la duració real; no es rebutja l'edició.
+            n = max(1, int(round(n_obj)))
             bpm = (float(tr.bpm) if abs(n_obj - n) <= 1e-3
                    else n * bq * 60.0 / dt)
         try:

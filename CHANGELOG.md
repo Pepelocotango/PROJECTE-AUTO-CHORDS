@@ -5,6 +5,15 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Compàs fix en un clip curt deriva el BPM en lloc de rebutjar (2026-12-04)
+- Canviar el compàs d’un clip amb fronteres fixes (per exemple el primer clip
+  de `2/4` a `4/4`) ja no falla amb «N ha de ser com a mínim 1» quan la duració
+  real no arriba a un compàs sencer del compàs nou.
+- Ara s’imposa `N=1` i es **deriva el BPM** que encaixa en la duració: el clip
+  de l’exemple (2,043 s) passa a `4/4`, `N=1`, **117,454 BPM**, sense moure
+  fronteres ni tocar el veí.
+- Test de regressió: `test_fix_compas_4_4_en_clip_curt_deriva_bpm`.
+
 ### Canviat — Marcadors amb ID al visor i a la UI (fase 2, 2026-12-04)
 - El visor carrega i desa `marcadors.csv` amb `id,t_s,tipus,text`.
 - La llista de marcadors mostra **una fila per registre**: al mateix instant poden
