@@ -5,6 +5,10 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — El pas de canvis de compàs s’indica com a opcional (2026-12-03)
+- La targeta 4 de la guia de tempo ara diu **«Canvis de compàs i unitat
+  (opcional)»**, perquè el flux automàtic no la recomana si no cal.
+
 ### Corregit — El gràfic BPM no salta a 0 amb zoom (2026-12-03)
 - Clicar al marge esquerre del gràfic amb una vista desplaçada ja no envia el
   cursor a l’inici de la cançó: el temps es limita a la vora esquerra visible.

@@ -240,8 +240,10 @@
   scrollbar vertical (el timeline la té desactivada); la diferència real és el
   marc de l’`QGraphicsView` (1 px per costat, 2 px en total). Es decideix no
   tocar res: el desajust és visual i negligible.
-- **Pas 3 de la guia:** `pas_recomanat()` retorna 0, 1, 2, 4 i 5, però mai 3.
-  Pot ser intencionat, però la guia el presenta com un pas més.
+- **Pas 4 de la guia — RESOLT (2026-12-03):** és opcional; `pas_recomanat()`
+  no el destaca mai. La targeta ara diu «Canvis de compàs i unitat
+  (opcional)» per fer-ho explícit. `make check` complet = 1917 OK
+  (1 skipped).
 
 ---
 

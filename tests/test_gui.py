@@ -2568,6 +2568,7 @@ class EsquemaUiDocTests(unittest.TestCase):
         self.assertFalse(panell.isWindow())
         self.assertEqual(len(panell._targetes), len(mod.PASSOS))
         self.assertEqual(len(mod.PASSOS), 6)
+        self.assertIn("(opcional)", mod.PASSOS[3][0])
         self.assertFalse(self.w.dock_guia.isFloating())
         self.assertFalse(
             self.w.dock_guia.features() & QW.QDockWidget.DockWidgetFloatable)

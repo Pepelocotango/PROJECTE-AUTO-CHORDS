@@ -36,7 +36,7 @@ PASSOS = (
      "dibuixa sobre l'ona i serà la base del mapa.<br><br>Si la introducció "
      "o la cua embruten la detecció, pots ajustar el rang i usar "
      "<b>Beats A–B</b> per re-detectar només dins del loop."),
-    ("4 · Canvis de compàs i unitat",
+    ("4 · Canvis de compàs i unitat (opcional)",
      "Si la cançó canvia de compàs, mou el cursor al <b>primer temps fort "
      "del canvi</b> i prem <b>Marca canvi de compàs</b>.<br><br>Indica el "
      "<b>x/x</b> i la <b>unitat de pols</b> (negra, negra amb punt, corxera…). "
