@@ -593,12 +593,14 @@ d'Audacity/Mixxx), **sense AVX** (`eines/compila_vamp_plugins.sh`).
 | Pestanya | Motor per defecte | Altre motor |
 |----------|-------------------|-------------|
 | **BPM** | `nostre` (`app/tempo.py`) | `qm`, **`consens`** |
+| **Beats** | **`qm_beats`** (`qm-tempotracker`; sense downbeats) | `qm` (amb compassos/downbeats), `nostre` |
 | **Estructura** | **`qm`** (qm-segmenter) — únic motor | — |
 
-La detecció de beats usa el
-**primer downbeat del resultat d’Analitza beats, downbeats i BPM** si ja existeix; si no, cau a
-`qm-onsetdetector` + `qm-barbeattracker` (al tema de 101 dona 9,49 s). Així
-les línies de downbeats ixen de la mateixa detecció.
+Per defecte la detecció de beats usa **`qm_beats`** (`qm-tempotracker`): no
+genera downbeats, però és la que millor alinea els inicis dels clips al corpus.
+Si es necessiten downbeats o compassos, cal triar explícitament **QM amb
+compassos** (`qm-barbeattracker`); eixe camí pot usar el primer downbeat del
+resultat d’Analitza beats, downbeats i BPM si ja existeix.
 
 QM s’executa amb `bpb` = beats QM per compàs i `inputtempo` = BPM d’eixos
 beats, calculats amb la **unitat de pols** del clip: `6/8` amb negra amb punt a

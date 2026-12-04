@@ -150,11 +150,11 @@ class FilTempoTrams(QThread):
     def _motor_beats(self):
         """`(motor, nomes_beats)` segons l'opció triada al diàleg.
 
-        `qm` = Queen Mary amb beats + compassos (recomanat, ancoratge a
-        downbeats); `qm_beats` = només beats (qm-tempotracker); `nostre` =
+        `qm_beats` = només beats (qm-tempotracker; per defecte); `qm` =
+        Queen Mary amb beats + compassos (ancoratge a downbeats); `nostre` =
         motor intern (només beats).
         """
-        motor = str(self._motor or "qm")
+        motor = str(self._motor or "qm_beats")
         if motor == "qm_beats":
             return "qm", True
         if motor == "nostre":

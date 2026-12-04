@@ -2972,7 +2972,7 @@ class ExportPipelineTests(unittest.TestCase):
                               _detecta_rang):
                 window._analitza_bpm_clip()
             self.assertEqual(vist.get("rang"), (2.0, 4.0))
-            self.assertEqual(vist.get("motor"), "qm")
+            self.assertEqual(vist.get("motor"), "qm_beats")
             self.assertEqual(vist.get("bpb"), 4)
             self.assertEqual(vist.get("beat_unit"), "negra")
             self.assertAlmostEqual(vist.get("bpm_hint"), 120.0)

@@ -457,7 +457,7 @@ class AnalisiMixin:
             try:
                 res = beats_mod.detecta_rang(
                     wav, ini, fi,
-                    motor="qm",
+                    motor="qm_beats",
                     sensibilitat=sens,
                     bpb=int(getattr(tr, "num", tr[3])),
                     den=int(getattr(tr, "den", tr[4])),
@@ -468,7 +468,7 @@ class AnalisiMixin:
                               opcions_bpm.get("pref_max")),
                     beat_unit=vr.unitat_de_tram(tr),
                     log=self.registra,
-                    nomes_beats=False,
+                    nomes_beats=True,
                 )
             finally:
                 QApplication.restoreOverrideCursor()
@@ -567,7 +567,8 @@ class AnalisiMixin:
             return
         cfg = dlg.valors()
         beat_unit = cfg.get("beat_unit") or beat_unit
-        nomes_beats = cfg.get("mode") == "beats"
+        nomes_beats = (cfg.get("mode") == "beats"
+                       or cfg.get("motor") == "qm_beats")
         opcions_bpm = self.opcions.get("bpm") or {}
         self.opcions["beats"] = {
             **dict(self.opcions.get("beats") or {}),
@@ -763,7 +764,8 @@ class AnalisiMixin:
             return
         cfg = dlg.valors()
         beat_unit = cfg.get("beat_unit") or beat_unit
-        nomes_beats = cfg.get("mode") == "beats"
+        nomes_beats = (cfg.get("mode") == "beats"
+                       or cfg.get("motor") == "qm_beats")
         opcions_bpm = self.opcions.get("bpm") or {}
         self._atura_si_sona("anàlisi de beats")
         self.registra(

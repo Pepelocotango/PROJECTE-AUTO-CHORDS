@@ -9,6 +9,7 @@ línies.
 Motors:
 - ``nostre``: `app.tempo` (envolupant d'onsets + DP d'Ellis).
 - ``qm``: `qm-barbeattracker` de Queen Mary via el nostre host Vamp.
+- ``qm_beats``: `qm-tempotracker` (només beats; per defecte).
 
 La sensibilitat és un valor 0–100:
 - 0 = estable / estricte (menys canvis de tempo).
@@ -34,7 +35,7 @@ import tempfile
 
 from . import bpm_unit, limits, pipeline, tempo, tempo_map
 
-MOTORS = ("nostre", "qm")
+MOTORS = ("nostre", "qm", "qm_beats")
 
 _QM_BEATS = "vamp:qm-vamp-plugins:qm-barbeattracker:beats"
 _QM_BARS = "vamp:qm-vamp-plugins:qm-barbeattracker:bars"
@@ -266,19 +267,27 @@ def _detecta_qm(wav, log, sensibilitat, bpb, den, bpm_hint,
     }
 
 
-def detecta(wav, motor="qm", sensibilitat=50.0, bpb=4, den=4,
+def detecta(wav, motor="qm_beats", sensibilitat=50.0, bpb=4, den=4,
             bpm_hint=None, bpm_min=None, bpm_max=None, preferit=None,
             log=None, nomes_beats=False, beat_unit=None):
     """Detecta BPM, beats i downbeats.
 
     Retorna un diccionari amb `motor`, `bpm`, `beats`, `downbeats`,
     `sensibilitat` i el paràmetre intern aplicat. Els temps són segons.
+
+    `qm_beats` és un àlies de Queen Mary amb `nomes_beats=True`: usa
+    `qm-tempotracker` i no genera downbeats. És el motor per defecte.
     """
     log = log or (lambda *a: None)
-    motor = str(motor or "qm")
+    motor = str(motor or "qm_beats")
     if motor not in MOTORS:
         raise ValueError(f"motor de beats desconegut: {motor!r}")
     sens = _limita_sensibilitat(sensibilitat)
+    if motor == "qm_beats":
+        res = _detecta_qm(wav, log, sens, int(bpb), int(den), bpm_hint,
+                          nomes_beats=True, beat_unit=beat_unit)
+        res["motor"] = "qm_beats"
+        return res
     if motor == "qm":
         return _detecta_qm(wav, log, sens, int(bpb), int(den), bpm_hint,
                            nomes_beats=nomes_beats, beat_unit=beat_unit)

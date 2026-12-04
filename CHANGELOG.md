@@ -5,6 +5,16 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — Motor de beats per defecte: `qm_beats` (2026-12-04)
+- El motor per defecte de `Analitza beats, downbeats i BPM`, `Beats A–B`,
+  `Beats del clip` i `Detecta el tempo per trams` és **Queen Mary només
+  beats** (`qm_beats`, `qm-tempotracker`), el que millor alinea els inicis
+  dels clips al corpus.
+- `qm_beats` no genera downbeats; si es volen downbeats o compassos, cal triar
+  explícitament **QM amb compassos** o `auto`.
+- `beats.detecta()` accepta l’àlies `qm_beats`; el defecte de fàbrica i el
+  diàleg mostren esta opció.
+
 ### Corregit — Detecció de beats amb context i tolerància de vora (2026-12-04)
 - Les deteccions que no cobreixen tota la cançó (`Beats del clip`, `Beats A–B`
   i els rangs de `Detecta el tempo per trams`) ara analitzen amb **context**

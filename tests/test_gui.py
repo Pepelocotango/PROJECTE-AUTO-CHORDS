@@ -1920,10 +1920,10 @@ class _dialegs___Base(unittest.TestCase):
 
 
 class TestDialegAnalitzaBPM(_dialegs___Base):
-    def test_motor_per_defecte_es_qm(self):
+    def test_motor_per_defecte_es_qm_beats(self):
         d = dialegs.DialegAnalitzaBPM(None, opcions={})
-        self.assertEqual(d.cb_motor.currentData(), "qm")
-        self.assertEqual(d.valors()["motor"], "qm")
+        self.assertEqual(d.cb_motor.currentData(), "qm_beats")
+        self.assertEqual(d.valors()["motor"], "qm_beats")
 
     def test_pols_percebuda_suggerida_i_editable(self):
         d = dialegs.DialegAnalitzaBPM(None, opcions={}, num=6, den=8,
@@ -6497,11 +6497,11 @@ class TestDialegTempoPerTrams(unittest.TestCase):
 
     def test_valors_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(None, durada=180.0)
-        # Defecte robust per a tot el corpus: Auto + v2, marge 80 ms,
+        # Defecte robust per a tot el corpus: qm_beats + v2, marge 80 ms,
         # cada 62 i fusió 0,500 % (la resta de paràmetres no s'usa en v2).
         self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra")
-        self.assertEqual(d.motor(), "auto")
+        self.assertEqual(d.motor(), "qm_beats")
         self.assertEqual(d.abast(), "tot")
         self.assertAlmostEqual(d.sensibilitat(), 50.0)
         self.assertEqual(d.mode(), "v2")
@@ -6577,7 +6577,7 @@ class TestDialegTempoPerTrams(unittest.TestCase):
                   for i in range(d.cb_abast.count())]
         self.assertEqual(abasts, ["tot", "clip"])
         self.assertEqual(d.abast(), "clip")
-        self.assertEqual(d.motor(), "auto")
+        self.assertEqual(d.motor(), "qm_beats")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.sp_sens.setValue(80)
@@ -6597,8 +6597,8 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         motors = [d.cb_motor.itemData(i)
                   for i in range(d.cb_motor.count())]
         self.assertEqual(motors, ["qm", "qm_beats", "nostre", "auto"])
-        # Per defecte Auto: prova motors i unitats amb el mode v2.
-        self.assertEqual(d.motor(), "auto")
+        # Per defecte qm_beats: només beats, sense downbeats.
+        self.assertEqual(d.motor(), "qm_beats")
         d.cb_motor.setCurrentIndex(d.cb_motor.findData("qm_beats"))
         self.assertEqual(d.motor(), "qm_beats")
         d.deleteLater()
@@ -6642,11 +6642,11 @@ class TestDialegTempoPerTrams(unittest.TestCase):
         d.close()
         d.deleteLater()
 
-    def test_un_sol_tram_usa_auto_v2_per_defecte(self):
+    def test_un_sol_tram_usa_qm_beats_v2_per_defecte(self):
         d = dialegs.DialegTempoPerTrams(
             None, durada=60.0, num=6, den=8, unit="negra_punt",
             un_sol_tram=True)
-        self.assertEqual(d.motor(), "auto")
+        self.assertEqual(d.motor(), "qm_beats")
         self.assertEqual(d.mode(), "v2")
         self.assertEqual(d.valors(), (62, 0.005))
         self.assertEqual(d.unitat(), "negra_punt")
@@ -6794,7 +6794,7 @@ class TestTempoPerTramsGui(unittest.TestCase):
             self.assertEqual(cada, 2)
             self.assertAlmostEqual(tol, 0.03)
             self.assertEqual(_kw.get("beat_unit"), "negra")
-            self.assertEqual(_kw.get("motor"), "qm")
+            self.assertEqual(_kw.get("motor"), "qm_beats")
             self.assertEqual(_kw.get("mode"), "fixa")
             self.assertIsNotNone(w._fil_trams)
         finally:

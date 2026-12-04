@@ -54,12 +54,16 @@ class DialegAnalitzaBPM(InfoDialogMixin, GeometriaMixin, QDialog):
 
         self.cb_motor = QComboBox()
         self.cb_motor.addItem("Nostre (tempo.py)", "nostre")
-        self.cb_motor.addItem("Queen Mary (qm-barbeattracker)", "qm")
-        i = self.cb_motor.findData(d.get("motor", "qm"))
+        self.cb_motor.addItem("Queen Mary amb compassos", "qm")
+        self.cb_motor.addItem("Queen Mary només beats (recomanat)", "qm_beats")
+        i = self.cb_motor.findData(d.get("motor", "qm_beats"))
         self.cb_motor.setCurrentIndex(i if i >= 0 else 0)
         self.cb_motor.setToolTip(
-            "Nostre: onsets + DP d'Ellis. Queen Mary: bar/beat tracker "
-            "de Vamp. La sensibilitat s'adapta a cada motor.")
+            "Nostre: onsets + DP d'Ellis. Queen Mary amb compassos: "
+            "bar/beat tracker (genera downbeats). Queen Mary només beats: "
+            "qm-tempotracker, més estable per als inicis però sense "
+            "downbeats. La sensibilitat s'adapta a cada motor.")
+        self.cb_motor.currentIndexChanged.connect(self._actualitza_mode)
         form.addRow("Motor:", self.cb_motor)
 
         self.cb_unitat = QComboBox()
@@ -161,7 +165,8 @@ class DialegAnalitzaBPM(InfoDialogMixin, GeometriaMixin, QDialog):
         self.lb_sens.setText(f"{v}/100 · {t}")
 
     def _actualitza_mode(self):
-        nomes = self.cb_mode.currentData() == "beats"
+        nomes = (self.cb_mode.currentData() == "beats"
+                 or self.cb_motor.currentData() == "qm_beats")
         actiu = self._permet_aplica_bpm and not nomes
         self.cb_aplica.setEnabled(actiu)
         if not actiu:

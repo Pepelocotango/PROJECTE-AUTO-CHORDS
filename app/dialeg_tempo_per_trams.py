@@ -14,7 +14,7 @@ from app.info_box import InfoDialogMixin
 DEFECTES_DETECCIO = {
     "cada": 62,
     "tolerancia": 0.5,
-    "motor": "auto",
+    "motor": "qm_beats",
     "mode": "v2",
     "sensibilitat": 50,
     "tolerancia_ms": 80.0,
@@ -74,11 +74,11 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
             self.cb_motor.findData(DEFECTES_DETECCIO["motor"]))
         self.cb_motor.setToolTip(
             "Motor que detecta els beats que després es divideixen en trams. "
-            "«Auto» (per defecte) prova QM/nostre i les unitats que "
-            "encaixen, i tria el millor p95/cobertura; només s'usa amb el "
-            "mode v2. «Beats + compassos» ancora les fronteres als "
-            "downbeats de QM; «només beats» és més ràpid; «nostre» és el "
-            "motor intern.")
+            "Per defecte «només beats» (qm-tempotracker), que és el que "
+            "millor alinea els inicis al corpus. «Auto» prova QM/nostre i "
+            "les unitats que encaixen, i tria el millor p95/cobertura; "
+            "només s'usa amb el mode v2. «Beats + compassos» genera "
+            "downbeats; «nostre» és el motor intern.")
         form.addRow("Motor de beats:", self.cb_motor)
 
         self.sp_sens = QSlider(Qt.Horizontal)
@@ -303,7 +303,7 @@ class DialegTempoPerTrams(InfoDialogMixin, GeometriaMixin, QDialog):
 
     def motor(self):
         """`"qm"`, `"qm_beats"`, `"nostre"` o `"auto"` (només mode v2)."""
-        return self.cb_motor.currentData() or "qm"
+        return self.cb_motor.currentData() or "qm_beats"
 
     def sensibilitat(self):
         """Sensibilitat del detector (0–100)."""

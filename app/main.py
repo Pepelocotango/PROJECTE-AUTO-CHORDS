@@ -1371,7 +1371,7 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         cada, tol = dlg.valors()
         beat_unit = dlg.unitat()
         abast = getattr(dlg, "abast", lambda: "tot")()
-        motor = getattr(dlg, "motor", lambda: "qm")()
+        motor = getattr(dlg, "motor", lambda: "qm_beats")()
         sens = getattr(dlg, "sensibilitat", lambda: 50.0)()
         mode = getattr(dlg, "mode", lambda: "fixa")()
         if motor == "auto" and mode != "v2":
