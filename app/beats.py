@@ -69,6 +69,63 @@ def alpha_de_sensibilitat(sensibilitat):
     return 0.99 - 0.89 * s / 100.0
 
 
+# Marges de detecció en un rang. El context servix perquè el tracker tinga
+# àudio abans/després de la vora; la tolerància servix perquè un marcador
+# col·locat uns ms després (o abans) d'un beat no perda eixe beat.
+CONTEXT_VORA_MIN_S = 0.5
+CONTEXT_VORA_MAX_S = 2.0
+TOL_VORA_MIN_S = 0.020
+TOL_VORA_MAX_S = 0.080
+TOL_VORA_FRACIO = 0.10
+
+
+def parametres_vora(bpm_hint=None, beat_unit=None):
+    """Retorna `(context_s, tol_s)` per a una detecció de rang.
+
+    La tolerància és adaptativa: 10 % del període del pols, amb un mínim de
+    20 ms i un màxim de 80 ms. Així no és massa agressiva en temes ràpids ni
+    inútil en temes lents. El context és 2 polsos, entre 0,5 i 2 s.
+    """
+    try:
+        bpm = float(bpm_hint)
+    except (TypeError, ValueError):
+        bpm = 120.0
+    if not math.isfinite(bpm) or bpm <= 0:
+        bpm = 120.0
+    try:
+        factor = bpm_unit.factor(beat_unit) if beat_unit else 1.0
+    except (TypeError, ValueError):
+        factor = 1.0
+    periode = 60.0 * max(1e-9, float(factor)) / bpm
+    context = max(CONTEXT_VORA_MIN_S,
+                  min(CONTEXT_VORA_MAX_S, 2.0 * periode))
+    tol = max(TOL_VORA_MIN_S, min(TOL_VORA_MAX_S, TOL_VORA_FRACIO * periode))
+    return context, tol
+
+
+def ajusta_rang_a_beats(beats, inici, fi, tol):
+    """Amplia el rang fins al beat de vora si cau dins la tolerància.
+
+    Només mou una vora si hi ha un beat **fora** del rang però a menys de
+    `tol` segons. Agafa el beat més pròxim a la vora. Si no n'hi ha, deixa la
+    vora exactament com estava.
+    """
+    inici = float(inici)
+    fi = float(fi)
+    tol = max(0.0, float(tol))
+    if tol <= 0:
+        return inici, fi
+    abans = [float(t) for t in (beats or ())
+             if inici - tol <= float(t) < inici]
+    despres = [float(t) for t in (beats or ())
+               if fi < float(t) <= fi + tol]
+    if abans:
+        inici = max(abans)
+    if despres:
+        fi = min(despres)
+    return inici, fi
+
+
 def _bpm_de_beats(beats):
     if len(beats) < 2:
         return None
@@ -230,23 +287,54 @@ def detecta(wav, motor="qm", sensibilitat=50.0, bpb=4, den=4,
                            nomes_beats=nomes_beats)
 
 
-def detecta_rang(wav, inici, fi, **kw):
-    """Com `detecta`, però analitzant només el tros `[inici, fi)`.
+def detecta_rang(wav, inici, fi, *, context_s=None, tol_vora_s=None, **kw):
+    """Com `detecta`, però analitzant el rang amb context de vora.
 
-    QM no accepta un rang: es retalla un WAV temporal, s'analitza i després
-    se sumen `inici` als temps perquè tornen **en segons absoluts** del fitxer
-    original (mateix patró que l'anàlisi de beats A–B del visor).
+    Es retalla un WAV temporal una mica més gran que `[inici, fi)`, s'analitza
+    i després es filtren els temps absoluts. El context evita que el tracker
+    perda la fase a la primera/última pulsació. Si un beat cau a menys de
+    `tol_vora_s` d'una vora, el rang s'amplia fins a eixe beat per no perdre'l.
+    Els temps retornats són **absoluts** del fitxer original.
     """
     log = kw.pop("log", None) or (lambda *a: None)
     inici = float(inici)
+    fi = float(fi)
+    ctx_def, tol_def = parametres_vora(
+        kw.get("bpm_hint"), kw.get("beat_unit"))
+    context = ctx_def if context_s is None else max(0.0, float(context_s))
+    tol = tol_def if tol_vora_s is None else max(0.0, float(tol_vora_s))
+    try:
+        durada = float(pipeline.wav_info(wav)["durada"])
+    except Exception:  # noqa: BLE001
+        durada = max(fi, 0.0)
+    a = max(0.0, inici - context)
+    b = min(durada, fi + context)
+    if b <= a:
+        b = min(durada, a + 1e-3)
     tmpd = tempfile.mkdtemp(prefix="ac_beats_rang_")
     clip = os.path.join(tmpd, "clip.wav")
     try:
-        pipeline.retalla_wav(wav, clip, inici, float(fi))
+        pipeline.retalla_wav(wav, clip, a, b)
         res = detecta(clip, log=log, **kw)
     finally:
         pipeline.esborra_tmp([tmpd])
     res = dict(res or {})
-    res["beats"] = [inici + float(t) for t in (res.get("beats") or ())]
-    res["downbeats"] = [inici + float(t) for t in (res.get("downbeats") or ())]
+    beats = [a + float(t) for t in (res.get("beats") or ())]
+    downbeats = [a + float(t) for t in (res.get("downbeats") or ())]
+    ini_ef, fi_ef = ajusta_rang_a_beats(beats, inici, fi, tol)
+    # El final continua sent mig obert si no s'ha ampliat fins a un beat
+    # posterior; si s'ha ampliat, eixe beat de vora sí que s'inclou.
+    fi_ampliat = fi_ef > fi + 1e-9
+
+    def _dins(t):
+        if t < ini_ef - 1e-9:
+            return False
+        return t <= fi_ef + 1e-9 if fi_ampliat else t < fi - 1e-9
+
+    res["beats"] = [t for t in beats if _dins(t)]
+    res["downbeats"] = [t for t in downbeats if _dins(t)]
+    res["rang"] = (ini_ef, fi_ef)
+    res["rang_original"] = (inici, fi)
+    res["context_s"] = context
+    res["tol_vora_s"] = tol
     return res

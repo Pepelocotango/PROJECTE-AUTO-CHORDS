@@ -5,7 +5,6 @@ del BPM detectat.
 """
 import copy
 import os
-import tempfile
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -449,18 +448,15 @@ class AnalisiMixin:
         sens = float(cfg.get("sensibilitat", 50))
         opcions_bpm = self.opcions.get("bpm") or {}
         self._atura_si_sona("anàlisi de beats del clip")
-        tmpd = tempfile.mkdtemp(prefix="ac_qm_clip_")
-        wav_clip = os.path.join(tmpd, "clip.wav")
         try:
-            pipeline.retalla_wav(wav, wav_clip, ini, fi)
             self.registra(
                 f"Analitzant beats QM del clip {idx + 1} "
                 f"({ini:.3f}–{fi:.3f}s)…")
             self._obre_progres("Analitzant beats QM del clip…", 0)
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                res = beats_mod.detecta(
-                    wav_clip,
+                res = beats_mod.detecta_rang(
+                    wav, ini, fi,
                     motor="qm",
                     sensibilitat=sens,
                     bpb=int(getattr(tr, "num", tr[3])),
@@ -482,20 +478,17 @@ class AnalisiMixin:
             self.avisa_crit("Beats del clip",
                             f"No s'ha pogut analitzar el tram: {e}")
             return
-        finally:
-            pipeline.esborra_tmp([tmpd])
-        locals_b = [ini + float(t) for t in (res.get("beats") or ())
-                    if 0.0 <= float(t) < (fi - ini) - 1e-9]
-        locals_d = [ini + float(t) for t in (res.get("downbeats") or ())
-                    if 0.0 <= float(t) < (fi - ini) - 1e-9]
-        if not locals_b:
+        rang_ef = tuple(res.get("rang") or (ini, fi))
+        nous_b = [float(t) for t in (res.get("beats") or ())]
+        nous_d = [float(t) for t in (res.get("downbeats") or ())]
+        if not nous_b:
             self.avisa_info("Beats del clip",
                             "QM no ha detectat cap beat dins d'este tram.")
             return
         vells_b = list(getattr(vr, "qm_beats", None) or ())
         vells_d = list(getattr(vr, "qm_downbeats", None) or ())
-        beats = self._fusiona_beats_rang(vells_b, locals_b, ini, fi)
-        downbeats = self._fusiona_beats_rang(vells_d, locals_d, ini, fi)
+        beats = self._fusiona_beats_rang(vells_b, nous_b, *rang_ef)
+        downbeats = self._fusiona_beats_rang(vells_d, nous_d, *rang_ef)
         self._posa_beats_analisi(vr, beats, downbeats,
                                  beat_unit=res.get("beat_unit"),
                                  manual=False)
@@ -509,6 +502,7 @@ class AnalisiMixin:
             "beats": beats,
             "downbeats": downbeats,
             "rang": [ini, fi],
+            "rang_efectiu": list(rang_ef),
         })
         self._beats_actuals = info
         self._marca_dirty()
@@ -525,10 +519,10 @@ class AnalisiMixin:
         bpm_txt = (f" · BPM QM {res['bpm']:.2f}"
                    if res.get("bpm") is not None else "")
         self.registra(
-            f"{len(locals_b)} beats QM dins el clip {idx + 1}"
-            f" ({ini:.3f}–{fi:.3f}s){bpm_txt}")
+            f"{len(nous_b)} beats QM dins el clip {idx + 1}"
+            f" ({rang_ef[0]:.3f}–{rang_ef[1]:.3f}s){bpm_txt}")
         self._missatge_info(
-            f"{len(locals_b)} beats QM al clip · BPM {bpm_txt or '—'}")
+            f"{len(nous_b)} beats QM al clip · BPM {bpm_txt or '—'}")
 
     def _analitza_bpm_loop(self):
         """Analitza beats només al loop A–B, amb motor i sensibilitat com F7.
@@ -588,15 +582,12 @@ class AnalisiMixin:
         self.registra(
             f"Analitzant beats del loop A–B ({ini:.3f}–{fi:.3f}s): "
             f"{cfg['motor']} · sensibilitat {cfg['sensibilitat']}/100…")
-        tmpd = tempfile.mkdtemp(prefix="ac_beats_loop_")
-        wav_loop = os.path.join(tmpd, "loop.wav")
         try:
-            pipeline.retalla_wav(wav, wav_loop, ini, fi)
             self._obre_progres("Analitzant beats del loop A–B…", 0)
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                res = beats_mod.detecta(
-                    wav_loop,
+                res = beats_mod.detecta_rang(
+                    wav, ini, fi,
                     motor=cfg["motor"],
                     sensibilitat=float(cfg["sensibilitat"]),
                     bpb=bpb,
@@ -617,20 +608,17 @@ class AnalisiMixin:
             self.registra(f"Beats A–B ERROR: {e}")
             self.avisa_crit(titol, f"No s'ha pogut analitzar el loop: {e}")
             return
-        finally:
-            pipeline.esborra_tmp([tmpd])
-        locals_b = [ini + float(t) for t in (res.get("beats") or ())
-                    if 0.0 <= float(t) < (fi - ini) - 1e-9]
-        locals_d = [ini + float(t) for t in (res.get("downbeats") or ())
-                    if 0.0 <= float(t) < (fi - ini) - 1e-9]
-        if not locals_b:
+        rang_ef = tuple(res.get("rang") or (ini, fi))
+        nous_b = [float(t) for t in (res.get("beats") or ())]
+        nous_d = [float(t) for t in (res.get("downbeats") or ())]
+        if not nous_b:
             self.avisa_info(titol,
                             "No s'ha detectat cap beat dins del loop A–B.")
             return
         vells_b = list(getattr(vr, "qm_beats", None) or ())
         vells_d = list(getattr(vr, "qm_downbeats", None) or ())
-        beats = self._fusiona_beats_rang(vells_b, locals_b, ini, fi)
-        downbeats = self._fusiona_beats_rang(vells_d, locals_d, ini, fi)
+        beats = self._fusiona_beats_rang(vells_b, nous_b, *rang_ef)
+        downbeats = self._fusiona_beats_rang(vells_d, nous_d, *rang_ef)
         self._posa_beats_analisi(vr, beats, downbeats,
                                  beat_unit=res.get("beat_unit"),
                                  manual=False)
@@ -644,6 +632,7 @@ class AnalisiMixin:
             "beats": beats,
             "downbeats": downbeats,
             "rang": [ini, fi],
+            "rang_efectiu": list(rang_ef),
         })
         self._beats_actuals = info
         self._marca_dirty()
@@ -660,10 +649,10 @@ class AnalisiMixin:
         bpm = res.get("bpm")
         bpm_txt = f" · BPM {bpm:.2f}" if bpm is not None else ""
         self.registra(
-            f"{len(locals_b)} beats dins el loop A–B "
-            f"({ini:.3f}–{fi:.3f}s){bpm_txt}")
+            f"{len(nous_b)} beats dins el loop A–B "
+            f"({rang_ef[0]:.3f}–{rang_ef[1]:.3f}s){bpm_txt}")
         self._missatge_info(
-            f"{len(locals_b)} beats al loop A–B{bpm_txt}")
+            f"{len(nous_b)} beats al loop A–B{bpm_txt}")
 
     def _analitza_onsets_loop(self):
         """Detecta onsets (sense BPM) només al loop A–B i els marca com beats."""

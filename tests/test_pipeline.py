@@ -2960,16 +2960,18 @@ class ExportPipelineTests(unittest.TestCase):
             vr._index_valid = lambda _k, _i: True
             vist = {}
 
-            def _detecta(ruta, **kw):
+            def _detecta_rang(ruta, ini, fi, **kw):
+                vist["rang"] = (ini, fi)
                 vist.update(kw)
                 return {"motor": "qm", "bpm": 120.0,
-                        "beats": [0.5, 1.0], "downbeats": [0.0],
-                        "sensibilitat": kw.get("sensibilitat", 50)}
+                        "beats": [2.5, 3.0], "downbeats": [2.0],
+                        "sensibilitat": kw.get("sensibilitat", 50),
+                        "rang": (2.0, 4.0)}
 
-            with patch.object(analisi_ui.beats_mod, "detecta", _detecta), \
-                    patch.object(analisi_ui.pipeline, "retalla_wav",
-                                 lambda *a, **k: None):
+            with patch.object(analisi_ui.beats_mod, "detecta_rang",
+                              _detecta_rang):
                 window._analitza_bpm_clip()
+            self.assertEqual(vist.get("rang"), (2.0, 4.0))
             self.assertEqual(vist.get("motor"), "qm")
             self.assertEqual(vist.get("bpb"), 4)
             self.assertEqual(vist.get("beat_unit"), "negra")
@@ -2977,6 +2979,9 @@ class ExportPipelineTests(unittest.TestCase):
             self.assertEqual(vr.qm_beats, [1.0, 2.5, 3.0, 10.0])
             self.assertEqual(vr.qm_downbeats, [1.0, 2.0])
             self.assertEqual(window._beats_actuals["mode"], "clip")
+            self.assertEqual(window._beats_actuals["rang"], [2.0, 4.0])
+            self.assertEqual(window._beats_actuals["rang_efectiu"],
+                             [2.0, 4.0])
             window.close()
             app.quit()
 
@@ -3014,24 +3019,21 @@ class ExportPipelineTests(unittest.TestCase):
                             "mode": "bpm", "beat_unit": "negra",
                             "aplica_bpm": False}
 
-            def _detecta(ruta, **kw):
+            def _detecta_rang(ruta, ini, fi, **kw):
+                vist["rang"] = (ini, fi)
                 vist["detecta"] = kw
                 return {"motor": "nostre", "bpm": 120.0,
-                        "beats": [0.5, 1.0, 2.5],
-                        "downbeats": [0.0], "sensibilitat": 73}
-
-            def _retalla(orig, dest, ini, fi):
-                vist["retalla"] = (orig, dest, ini, fi)
+                        "beats": [2.5, 3.0], "downbeats": [2.0],
+                        "sensibilitat": 73, "rang": (2.0, 4.0)}
 
             with patch.object(analisi_ui.dialegs,
                               "DialegAnalitzaBPM", _Dialeg), \
-                    patch.object(analisi_ui.beats_mod, "detecta", _detecta), \
-                    patch.object(analisi_ui.pipeline, "retalla_wav", _retalla):
+                    patch.object(analisi_ui.beats_mod, "detecta_rang",
+                                 _detecta_rang):
                 window._analitza_bpm_loop()
             self.assertFalse(vist["dialog"]["permet_aplica_bpm"])
             self.assertEqual(vist["titol"], "Analitza beats del loop A–B")
-            self.assertEqual(vist["retalla"][0], wav)
-            self.assertEqual(vist["retalla"][2:], (2.0, 4.0))
+            self.assertEqual(vist["rang"], (2.0, 4.0))
             self.assertEqual(vist["detecta"]["motor"], "nostre")
             self.assertEqual(vist["detecta"]["sensibilitat"], 73)
             self.assertEqual(vist["detecta"]["bpb"], 4)
@@ -3042,8 +3044,43 @@ class ExportPipelineTests(unittest.TestCase):
             self.assertEqual(vr.qm_downbeats, [1.0, 2.0])
             self.assertEqual(window._beats_actuals["mode"], "loop")
             self.assertEqual(window._beats_actuals["rang"], [2.0, 4.0])
+            self.assertEqual(window._beats_actuals["rang_efectiu"],
+                             [2.0, 4.0])
             window.close()
-        app.quit()
+            app.quit()
+
+    def test_beats_vora_recupera_el_beat_just_abans_de_inici(self):
+        from app import beats as B
+        vist = {}
+
+        def _detecta(_wav, **kw):
+            # Temps locals respecte del tall ampliat (inici=1.0 s).
+            return {"motor": "qm", "beats": [0.999, 1.5, 2.0],
+                    "downbeats": [1.0], "bpm": 120.0}
+
+        def _retalla(_origen, _desti, ini, fi):
+            vist["tall"] = (ini, fi)
+
+        with patch.object(B.pipeline, "wav_info",
+                          return_value={"durada": 20.0}), \
+                patch.object(B.pipeline, "retalla_wav", _retalla), \
+                patch.object(B, "detecta", _detecta):
+            res = B.detecta_rang("tema.wav", 2.0, 4.0,
+                                 bpm_hint=120.0, beat_unit="negra")
+        self.assertEqual(vist["tall"], (1.0, 5.0))
+        self.assertAlmostEqual(res["tol_vora_s"], 0.05)
+        self.assertAlmostEqual(res["rang"][0], 1.999)
+        self.assertEqual(res["beats"], [1.999, 2.5, 3.0])
+
+    def test_beats_vora_adaptativa(self):
+        from app import beats as B
+        self.assertEqual(B.parametres_vora(120.0, "negra"),
+                         (1.0, 0.05))
+        self.assertEqual(B.parametres_vora(60.0, "negra"),
+                         (2.0, 0.08))
+        ctx, tol = B.parametres_vora(300.0, "negra")
+        self.assertAlmostEqual(ctx, 0.5)
+        self.assertAlmostEqual(tol, 0.02)
 
     def test_detecta_onsets_troba_clics_aillats(self):
         from app import tempo

@@ -175,21 +175,26 @@ class FilTempoTrams(QThread):
             dbs = list(self._downbeats_fixos or ())
             if rang is not None:
                 ini, fi = float(rang[0]), float(rang[1])
-                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
-                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
             elif self._rang is not None:
                 ini, fi = float(self._rang[0]), float(self._rang[1])
-                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
-                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
             elif self._rang_marcadors is not None:
                 ini, fi = self._rang_marcadors
-                bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
-                dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
+            else:
+                ini = fi = None
+            rang_ef = None
+            if ini is not None:
+                _ctx, tol = beats_mod.parametres_vora(
+                    self._bpm_hint if bpm_hint is None else bpm_hint, unit)
+                ini, fi = beats_mod.ajusta_rang_a_beats(bts, ini, fi, tol)
+                bts = [t for t in bts if ini - 1e-9 <= t <= fi + 1e-9]
+                dbs = [t for t in dbs if ini - 1e-9 <= t <= fi + 1e-9]
+                rang_ef = (ini, fi)
             return {
                 "motor": "manual" if self._motor == "auto" else motor,
                 "beats": bts,
                 "downbeats": dbs,
                 "bpm": self._bpm_hint,
+                "rang": rang_ef,
             }
         if motor == "qm_beats":
             motor_real, nomes = "qm", True
@@ -247,10 +252,11 @@ class FilTempoTrams(QThread):
             out.append(unit)
         return out
 
-    def _mapa_v2_info(self, bts, dbs, unit):
+    def _mapa_v2_info(self, bts, dbs, unit, rang=None):
         """Retorna `(trams, avisos, resultat_classificacio)` per a l'auto."""
         if self._rang is not None:
-            ini, fi = float(self._rang[0]), float(self._rang[1])
+            ini, fi = (rang if rang is not None
+                       else (float(self._rang[0]), float(self._rang[1])))
             bts_loc = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
             dbs_loc = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
             loc_b = [t - ini for t in bts_loc]
@@ -278,8 +284,9 @@ class FilTempoTrams(QThread):
                 if _a not in avisos:
                     avisos.append(_a)
             return trams, avisos, rr
-        t0, t1 = (self._rang_marcadors if self._rang_marcadors
-                  else (0.0, self._durada))
+        t0, t1 = (rang if rang is not None else
+                  (self._rang_marcadors if self._rang_marcadors
+                   else (0.0, self._durada)))
         cuts = dbs
         avisos_c = []
         if self._meter_regions:
@@ -520,7 +527,8 @@ class FilTempoTrams(QThread):
                     return None
                 bts = [float(t) for t in (det.get("beats") or ())]
                 dbs = [float(t) for t in (det.get("downbeats") or ())]
-                trams, avisos, rr = self._mapa_v2_info(bts, dbs, unit)
+                trams, avisos, rr = self._mapa_v2_info(
+                    bts, dbs, unit, det.get("rang"))
                 diag = rr.get("diagnostic") or {}
                 p95 = diag.get("e_p95_s")
                 cob = diag.get("cobertura")
@@ -640,8 +648,11 @@ class FilTempoTrams(QThread):
                 bts = [float(t) for t in (det.get("beats") or ())]
                 dbs = [float(t) for t in (det.get("downbeats") or ())]
                 if self._mode == "v2":
+                    rang_det = det.get("rang")
                     if self._rang is not None:
-                        ini, fi = float(self._rang[0]), float(self._rang[1])
+                        ini, fi = (rang_det if rang_det is not None
+                                   else (float(self._rang[0]),
+                                         float(self._rang[1])))
                         bts = [t for t in bts if ini - 1e-6 <= t <= fi + 1e-6]
                         dbs = [t for t in dbs if ini - 1e-6 <= t <= fi + 1e-6]
                         loc_b = [t - ini for t in bts]
@@ -657,9 +668,10 @@ class FilTempoTrams(QThread):
                         trams = [(float(a) + ini, float(b) + ini, bpm, n, d)
                                  for (a, b, bpm, n, d) in trams_loc]
                     else:
-                        t0, t1 = (self._rang_marcadors
-                                  if self._rang_marcadors else
-                                  (0.0, self._durada))
+                        t0, t1 = (rang_det if rang_det is not None else
+                                  (self._rang_marcadors
+                                   if self._rang_marcadors else
+                                   (0.0, self._durada)))
                         trams, avisos = pipeline.mapa_tempo_v2(
                             bts, self._durada, num=self._num, den=self._den,
                             beat_unit=self._beat_unit, downbeats=dbs,

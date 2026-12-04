@@ -5,6 +5,18 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — Detecció de beats amb context i tolerància de vora (2026-12-04)
+- Les deteccions que no cobreixen tota la cançó (`Beats del clip`, `Beats A–B`
+  i els rangs de `Detecta el tempo per trams`) ara analitzen amb **context**
+  abans i després del rang, perquè el tracker no perda la fase a les vores.
+- Si un beat cau a menys de la tolerància d’una vora, el rang s’amplia fins a
+  eixe beat. La tolerància és adaptativa: **10 % del període del pols**, amb
+  mínim **20 ms** i màxim **80 ms**; el context és de **2 polsos**, entre
+  **0,5 i 2 s**.
+- Això evita que un inici d’anàlisi ajustat uns ms després del primer beat
+  deixe el tram amb un beat menys. El compàs no s’infereix del nombre de beats:
+  continua venint del clip o del marcador.
+
 ### Canviat — El gràfic BPM passa al menú Visualitza (2026-12-04)
 - Eliminat el botó **Gràfic BPM** de la barra **Treball**.
 - La mateixa funció és ara una acció commutable del menú **Visualitza**,
