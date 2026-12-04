@@ -2545,10 +2545,34 @@ class EsquemaUiDocTests(unittest.TestCase):
         self.assertIsNotNone(getattr(self.w, "b_guia", None))
         self.assertTrue(self.w.b_guia.isCheckable())
         self.assertFalse(self.w.b_guia.isEnabled())
-        self.assertIsNotNone(getattr(self.w, "b_grafic_bpm", None))
-        self.assertTrue(self.w.b_grafic_bpm.isCheckable())
-        self.assertTrue(self.w.b_grafic_bpm.isChecked())
-        self.assertFalse(self.w.b_grafic_bpm.isEnabled())
+        self.assertFalse(hasattr(self.w, "b_grafic_bpm"))
+        a_grafic = getattr(self.w, "a_grafic_bpm", None)
+        self.assertIsNotNone(a_grafic)
+        self.assertTrue(a_grafic.isCheckable())
+        self.assertTrue(a_grafic.isChecked())
+        self.assertFalse(a_grafic.isEnabled())
+        menu_vis = next(
+            accio.menu() for accio in self.w.menuBar().actions()
+            if accio.text().replace("&", "") == "Visualitza")
+        self.assertIn(a_grafic, menu_vis.actions())
+        self.assertNotIn("Gràfic BPM", texts)
+
+        class _G:
+            def __init__(self):
+                self.vist = []
+
+            def setVisible(self, actiu):
+                self.vist.append(actiu)
+
+        class _V:
+            grafic_bpm = _G()
+
+        v = _V()
+        self.w.visor_ref = v
+        a_grafic.triggered.emit(False)
+        self.assertEqual(v.grafic_bpm.vist, [False])
+        a_grafic.triggered.emit(True)
+        self.assertEqual(v.grafic_bpm.vist, [False, True])
         # Els botons de tall i marcador ja no viuen a la barra: la
         # funcionalitat queda als menús i a les tecles + / M.
         self.assertNotIn("＋ Temps+Secció", texts)

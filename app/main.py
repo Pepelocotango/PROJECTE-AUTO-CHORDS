@@ -220,16 +220,6 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
             "El panell no aplica res sense confirmació.")
         self.b_guia.setEnabled(False)          # fins que hi hagi WAV
         self.b_guia.toggled.connect(self._toggle_guia)
-        # Botó «Gràfic BPM»: mostra o amaga el resum de canvis de BPM davall
-        # del timeline. És només vista: no toca el model ni els CSV.
-        self.b_grafic_bpm = QPushButton("Gràfic BPM")
-        self.b_grafic_bpm.setObjectName("secundari")
-        self.b_grafic_bpm.setCheckable(True)
-        self.b_grafic_bpm.setChecked(True)
-        self.b_grafic_bpm.setToolTip(
-            "Mostra o amaga el gràfic de canvis de BPM davall del timeline.")
-        self.b_grafic_bpm.setEnabled(False)    # fins que hi haja WAV
-        self.b_grafic_bpm.toggled.connect(self._toggle_grafic_bpm)
         # Dos accessos directes a la quadratura d'extrems: obrin el diàleg
         # ja enfocat a l'inici o al final (no apliquen res sense confirmar).
         self.b_audio_ini = QPushButton("Ajusta inici WAV")
@@ -462,7 +452,6 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         barra.setObjectName("barra_principal")
         barra.setMovable(False)
         barra.addWidget(self.b_guia)
-        barra.addWidget(self.b_grafic_bpm)
         barra.addWidget(self.b_audio_ini)
         barra.addWidget(self.b_audio_fi)
         barra.addWidget(self.b_analisi_ini)

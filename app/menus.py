@@ -171,6 +171,14 @@ class MenusMixin:
         m.addAction(self.dock_xifrat.toggleViewAction())
         self.dock_xifrat.toggleViewAction().setText("Mostra els tipus d'acord")
         m.addSeparator()
+        self.a_grafic_bpm = self._act(
+            m, "Gràfic BPM", "", self._toggle_grafic_bpm, checkable=True)
+        self.a_grafic_bpm.setChecked(True)
+        self.a_grafic_bpm.setToolTip(
+            "Mostra o amaga el gràfic de canvis de BPM davall del timeline. "
+            "És només vista: no toca el model ni els CSV.")
+        self.a_grafic_bpm.setEnabled(False)    # fins que hi haja WAV
+        m.addSeparator()
         self.a_metro = self._act(m, "Metrònom", "", self._toggle_metro, checkable=True)
         self.a_metro.setToolTip("Clic de metrònom (només en mode BPM · compàs)")
         # --- Analitza ---

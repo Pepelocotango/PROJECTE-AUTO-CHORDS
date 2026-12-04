@@ -5,6 +5,11 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Canviat — El gràfic BPM passa al menú Visualitza (2026-12-04)
+- Eliminat el botó **Gràfic BPM** de la barra **Treball**.
+- La mateixa funció és ara una acció commutable del menú **Visualitza**,
+  activa per defecte i desactivada sense WAV.
+
 ### Canviat — El pas de canvis de compàs s’indica com a opcional (2026-12-03)
 - La targeta 4 de la guia de tempo ara diu **«Canvis de compàs i unitat
   (opcional)»**, perquè el flux automàtic no la recomana si no cal.
