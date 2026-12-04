@@ -24,6 +24,12 @@ META_TIMESIG = 0x58
 META_MARKER = 0x06
 META_TRACK_NAME = 0x03
 META_END = 0x2F
+#: Marcadors actius que NO han de generar un `Marker` propi: el compàs ja
+#: viatja en els markers automàtics dels trams de tempo, i inici/final són
+#: referències internes d'anàlisi.
+TIPUS_SENSE_MARKER_MIDI = frozenset((
+    "compas", "inici_analisi", "final_analisi",
+))
 
 
 def _vlq(n):
@@ -71,14 +77,24 @@ def _tram_camps(tr):
 
 
 def _text_marcador(m):
-    """Normalitza un marcador: `t` o `(t, tipus)` -> `(t, text)`."""
+    """Normalitza un marcador: `t` o `(t, tipus[, text])` -> `(t, text)`.
+
+    Retorna `(t, None)` si el tipus és actiu i no ha de generar marker MIDI.
+    """
+    text_lliure = ""
     if isinstance(m, (tuple, list)):
         t = float(m[0])
         tipus = str(m[1] if len(m) > 1 else "marcador").strip().lower()
+        if len(m) > 2:
+            text_lliure = str(m[2] or "").strip()
     else:
         t, tipus = float(m), "marcador"
-    text = {"compas": "Compàs", "seccio": "Secció",
-            "marcador": "Marcador"}.get(tipus, "Marcador")
+    if tipus in TIPUS_SENSE_MARKER_MIDI:
+        return t, None
+    if text_lliure:
+        return t, text_lliure
+    text = {"seccio": "Secció", "marcador": "Marcador"}.get(
+        tipus, "Marcador")
     return t, text
 
 
@@ -97,18 +113,22 @@ def _events_base(trams, marques=()):
         t = max(0.0, float(getattr(tr, "ini", tr[0])))
         events.append((t, 0, "tempo", bpm))
         events.append((t, 1, "timesig", (num, den, unit)))
-        text = f"Tram {i + 1} · {num}/{den}"
+        text = f"Tram {i + 1} · {num}/{den}|{unit}"
         if getattr(tr, "tipus", "normal") == "rubato":
             text += " · rubato"
         events.append((t, 2, "marker", text))
+    marques_midi = []
     for m in marques or ():
         t, text = _text_marcador(m)
-        events.append((max(0.0, t), 5, "marker", text))
+        if text is not None:
+            marques_midi.append((max(0.0, t), text))
+    for t, text in marques_midi:
+        events.append((t, 5, "marker", text))
     # El MIDI ha de durar fins al final de l'últim tram (no només fins al
     # seu inici): si no, importat en un DAW queda més curt que la WAV.
     end_t = float(getattr(trams[-1], "fi", trams[-1][1]))
-    for m in marques or ():
-        end_t = max(end_t, _text_marcador(m)[0])
+    for t, _text in marques_midi:
+        end_t = max(end_t, t)
     # Alguns DAW (REAPER) dimensionen l'item MIDI pel darrer event, no per
     # l'EOT. Un `Set Tempo` redundant al final (mateix BPM) allarga l'item
     # sense crear cap marker que després es puga desplaçar.
@@ -184,7 +204,9 @@ def desa_mapa_midi(ruta, trams, marques=(), log=None):
     Args:
         ruta: destí `.mid`.
         trams: `TramMapa`/tuples del mapa, en orde.
-        marques: markers addicionals: `t` o `(t, tipus)`.
+        marques: markers addicionals: `t` o `(t, tipus[, text])`.
+            Els tipus `compas`, `inici_analisi` i `final_analisi` no generen
+            marker MIDI; el compàs viatja al marker automàtic de cada tram.
     Retorna la ruta escrita.
     """
     events, n_tempo, end_tick = _events_de_conductor(trams, marques)

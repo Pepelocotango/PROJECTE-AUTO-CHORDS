@@ -18,6 +18,19 @@ from .feines import FeinaExporta, FeinaExportaAudio
 class ExportMixin:
     """Exportació de WAVs, àudio i partitura."""
 
+    def _marques_per_midi(self, vr):
+        """Marcadors vius amb tipus i text per a l'export MIDI."""
+        if vr is None:
+            return []
+        tipus = dict(getattr(vr, "marcador_tipus", {}) or {})
+        textos = dict(getattr(vr, "marcador_text", {}) or {})
+        out = []
+        for t in (vr.marcadors or ()):
+            k = round(float(t), 6)
+            out.append((float(t), tipus.get(k, "marcador"),
+                        textos.get(k, "")))
+        return out
+
     def _prepara_export(self):
         """Valida i calcula els arguments de l'export (NOMÉS al fil de UI).
 
@@ -57,11 +70,7 @@ class ExportMixin:
         # L'export és INDEPENDENT de «Inclou estructura» (opció d'ANÀLISI):
         # si el model té estructura, s'exporta sempre amb els altres tipus.
         amb_estructura = seccions_model is not None
-        marques = []
-        if vr is not None:
-            tipus = pipeline.llegeix_marcadors_tipus(self.sortida)
-            marques = [(float(t), tipus.get(round(float(t), 6), "marcador"))
-                       for t in (vr.marcadors or ())]
+        marques = self._marques_per_midi(vr)
         return dict(
             csv_ac=csv_ac,
             csv_seg=None,
@@ -292,9 +301,7 @@ class ExportMixin:
         if not ruta.lower().endswith((".mid", ".midi")):
             ruta += ".mid"
         try:
-            tipus = pipeline.llegeix_marcadors_tipus(self.sortida)
-            marques = [(float(t), tipus.get(round(float(t), 6), "marcador"))
-                       for t in (vr.marcadors or ())]
+            marques = self._marques_per_midi(vr)
             tempo_midi.desa_mapa_midi(
                 ruta, list(vr.tempo_trams),
                 marques=marques, log=self.registra)

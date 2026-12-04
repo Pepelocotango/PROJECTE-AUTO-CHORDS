@@ -56,12 +56,8 @@ class BeatsMixin:
                    if t >= inici - 1e-6), None)
         if i0 is None:
             return []
-        unit = getattr(self, "_beats_unit",
-                       getattr(self, "beat_unit", "negra"))
-        try:
-            factor = bpm_unit.factor(unit)
-        except (TypeError, ValueError):
-            factor = 1.0
+        unit_def = getattr(self, "_beats_unit",
+                           getattr(self, "beat_unit", "negra"))
         mapa = getattr(self, "tempo_map", None)
         out = []
         sig_prev = None
@@ -72,6 +68,17 @@ class BeatsMixin:
             except (AttributeError, TypeError, ValueError):
                 num, den = (int(getattr(self, "bpb", 4) or 4),
                             int(getattr(self, "beat_type", 4) or 4))
+            # Cada regió pot tindre una unitat de pols diferent (6/8 →
+            # negra amb punt, 4/4 → negra). El Temps 1 s'ha de comptar amb
+            # la unitat del tram que conté el beat, no amb una de global.
+            try:
+                unit = mapa.unitat(float(t))
+            except (AttributeError, TypeError, ValueError):
+                unit = unit_def
+            try:
+                factor = bpm_unit.factor(unit)
+            except (TypeError, ValueError):
+                factor = 1.0
             sig = (int(num), int(den))
             if sig != sig_prev:
                 compte = 0

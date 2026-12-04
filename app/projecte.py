@@ -5,8 +5,8 @@
 Un **projecte** és una carpeta que ho conté tot::
 
     La meva cançó/                 ← la carpeta del projecte (portable)
-    ├── La meva cançó.acproj       ← el document (JSON: tempo, opcions, vista i
-    │                                el CRU de l'anàlisi)
+    ├── La meva cançó.acproj       ← el document (JSON: tempo, opcions i el
+    │                                CRU de l'anàlisi)
     ├── audio/ tema.wav            ← CÒPIA de l'àudio (mai depèn de fora)
     ├── acords.csv                 ← el model (font de veritat)
     ├── estructura_ABC.csv         ← el model (font de veritat)
@@ -99,9 +99,11 @@ def saneja_analisi(ana):
     """Valida i neteja el CRU que viatja dins el document. Tolerant.
 
     Retorna el diccionari net, o `None` si no serveix (es descarta: el MODEL és
-    als CSV i es pot tornar a analitzar). Un projecte amb el cru
-    malmès **s'ha de poder obrir igualment** (l'oficial de Studio One diu
-    literalment «esborra el Cache/» quan alguna cosa va malament).
+    als CSV i es pot tornar a analitzar). Si només hi ha metadades (per
+    exemple, una anàlisi només de BPM) també retorna `None`: el BPM efectiu
+    viu a `tempo` i els beats a `analisi_beats`, no en esta caché. Un projecte
+    amb el cru malmès **s'ha de poder obrir igualment** (l'oficial de Studio
+    One diu literalment «esborra el Cache/» quan alguna cosa va malament).
     """
     if not isinstance(ana, dict):
         return None
@@ -215,7 +217,7 @@ class Projecte:
     # -- creació --------------------------------------------------------
     @classmethod
     def crea(cls, carpeta, wav_origen, nom=None, bpm=120.0, bpb=4,
-             fix=False, opcions=None, vista=None, compas=None, log=None):
+             fix=False, opcions=None, compas=None, log=None):
         """Crea una carpeta de projecte AUTOCONTINGUDA a partir d'un àudio.
 
         - La carpeta ha de ser buida o no existir.
@@ -227,7 +229,7 @@ class Projecte:
             raise ProjecteError(f"l'àudio no existeix: {wav_origen!r}")
         carpeta = os.path.abspath(carpeta)
         # MAI sobreescriure un projecte existent (té `.acproj`): perdria el
-        # document (tempo/vista). Especialment en migració in situ.
+        # document (tempo/opcions). Especialment en migració in situ.
         if _acproj_de_carpeta(carpeta) is not None:
             raise ProjecteError(f"ja hi ha un projecte a {carpeta!r}")
         if os.path.isdir(carpeta) and os.listdir(carpeta):
@@ -309,7 +311,6 @@ class Projecte:
                       "fix": bool(fix),
                       "compas": str(compas).strip() if compas else ""},
             "opcions": copy.deepcopy(opcions) if opcions else {},
-            "vista": copy.deepcopy(vista) if vista else {},
         }
         p = cls(carpeta, dades)
         p.desa()
@@ -573,6 +574,8 @@ def _migra(dades, ap):
         raise ProjecteError(
             f"el projecte {ap!r} és d'un format anterior ({fmt} < {FORMAT}); "
             "no suportat. Cal recrear el projecte amb el model actual.")
+    # Camp mort de versions antigues: no es torna a escriure.
+    dades.pop("vista", None)
     if "analisi" in dades:
         ana = saneja_analisi(dades.get("analisi"))
         if ana is None:

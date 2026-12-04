@@ -103,6 +103,26 @@ class TestBeatsEdit(unittest.TestCase):
             [round(x, 3) for x in self.v._downbeats_derivats()],
             [1.0, 3.0, 5.0, 7.0])
 
+    def test_temps_1_amb_regions_d_unitats_diferents(self):
+        from app import mapa_tempo
+        trams = [
+            mapa_tempo.TramMapa(
+                0.0, 12.0, 120.0, "normal", "6/8", "", 8, "negra_punt"),
+            mapa_tempo.TramMapa(
+                12.0, 20.0, 120.0, "normal", "4/4", "", 4, "negra"),
+        ]
+        self.assertTrue(self.v.aplica_tempo_trams(trams))
+        # La unitat global és negra, però la regió 6/8 ha de comptar amb
+        # negra amb punt (2 polsos per compàs) i la 4/4 amb negra (4).
+        self.v._beats_unit = "negra"
+        self.v.qm_beats = (
+            [round(0.75 * k, 3) for k in range(1, 16)]
+            + [round(12.0 + 0.5 * k, 3) for k in range(0, 16)])
+        self.assertEqual(
+            [round(x, 3) for x in self.v._downbeats_derivats()],
+            [0.75, 2.25, 3.75, 5.25, 6.75, 8.25, 9.75, 11.25,
+             12.0, 14.0, 16.0, 18.0])
+
     def test_undo_restaura_la_graella(self):
         self.assertTrue(self.v.mou_beat(2, 3.5, ripple=True))
         self.v.undo()

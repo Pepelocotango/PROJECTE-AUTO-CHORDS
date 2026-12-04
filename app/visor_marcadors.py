@@ -1,7 +1,8 @@
 """Marcadors humans del visor (F4).
 
-Extret de `app/visor.py`: alta, moviment i esborrat. Els marcadors són
-anotacions independents: no participen en cap recalcul de tempo.
+Extret de `app/visor.py`: alta, moviment i esborrat. Els marcadors normals
+(`marcador`, `seccio`) són anotacions independents; els actius
+`inici_analisi`, `final_analisi` i `compas` participen en la detecció.
 """
 from . import limits, mapa_tempo, pipeline, tempo_map
 
@@ -466,6 +467,7 @@ class MarcadorsMixin:
 
     def converteix_marcador(self, t, tipus_nou):
         """Converteix el marcador més pròxim a `t` al tipus indicat."""
+        from app import dialegs
         from app import marcadors as M
         tipus_nou = (tipus_nou if tipus_nou in M.TIPUS_VALIDS else "seccio")
         mi = self._marcador_a(t)
@@ -475,8 +477,21 @@ class MarcadorsMixin:
         if not (0 <= mi < len(marques)):
             return False
         m = marques[mi]
+        k = round(float(m), 6)
+        if tipus_nou == M.TIPUS_COMPAS:
+            num, den, unit = self._metre_a_temps(float(m))
+            dlg = dialegs.DialegMarcadorCompas(
+                self, num=num, den=den, unit=unit)
+            if not dlg.exec_():
+                return False
+            num, den, unit = dlg.resultat()
+            return bool(self.afegeix_marcador_compas(
+                float(m), num, den, unit))
+        tipus_anterior = self.marcador_tipus.get(k)
         self._undo_marca()
-        self.marcador_tipus[round(float(m), 6)] = tipus_nou
+        self.marcador_tipus[k] = tipus_nou
+        if tipus_anterior == M.TIPUS_COMPAS:
+            self.marcador_text.pop(k, None)
         self._pinta_marcadors()
         self._undo_commit()
         try:
@@ -608,15 +623,7 @@ class MarcadorsMixin:
                 self._edita_marcador_compas_llista(fila)
             return
         if triat is act:
-            self._undo_marca()
-            self.marcadors = M.elimina(list(self.marcadors or ()), fila)
-            self._undo_commit()
-            self._pinta_marcadors()
-            try:
-                pipeline.desa_marcadors(
-                    self._carpeta_acords(), self._marques_marcadors())
-            except OSError:
-                pass
+            self.elimina_marcador(fila)
 
     def _pinta_marcadors(self):
         tl = getattr(self, "timeline", None)
@@ -624,3 +631,5 @@ class MarcadorsMixin:
             tl.set_marcadors(self._marques_marcadors())
         if hasattr(self, "_omple_llista_marcadors"):
             self._omple_llista_marcadors()
+        if hasattr(self, "marcadorsCanviats"):
+            self.marcadorsCanviats.emit()

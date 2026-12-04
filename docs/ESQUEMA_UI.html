@@ -86,7 +86,7 @@
 <ul><li>La llista s&#x27;obté amb <code>ffmpeg -encoders</code>: si un còdec no hi és, el perfil no s&#x27;ofereix.</li><li>El nom suggerit és <code>&lt;projecte&gt;_editat.&lt;ext&gt;</code> dins la carpeta del projecte. L&#x27;escriptura és <b>atòmica</b> (temporal + <code>os.replace</code>); l&#x27;error surt al log i en un avís, sense deixar fitxers a mitges.</li><li>L&#x27;exportació va en un <b>fil</b> i l&#x27;estat es veu al log (inici, comandament i resultat).</li></ul>
 <h3>Exporta mapa de tempo (MIDI) i restauració de còpies</h3>
 <ul><li><b><code>Fitxer ▸ Exporta mapa de tempo (MIDI)…</code></b> desa només el mapa de tempo/compàs com a <b>Standard MIDI File tipus 1</b> (pista de conductor):</li></ul>
-<p><code>Set Tempo</code>, <code>Time Signature</code>, markers de tram i marcadors de compàs/secció; <code>mapa_tempo/mapa_tempo.mid</code> automàticament.</p>
+<p><code>Set Tempo</code>, <code>Time Signature</code>, markers de tram amb <code>x/x|unitat</code> i marcadors normals/secció amb el seu text; <code>inici_analisi</code>, <code>final_analisi</code> i <code>compas</code> no generen un marker addicional perquè els trams ja porten el compàs; <code>mapa_tempo/mapa_tempo.mid</code> automàticament.</p>
 <ul><li><b><code>Fitxer ▸ Restaura una còpia de seguretat…</code></b> llista les carpetes de</li></ul>
 <p><code>backup/</code> (les més noves primer). Abans de restaurar crea una còpia de l&#x27;estat actual; després recupera el document, els CSV/marcadors i <code>audio/</code>. <b>No toca els exports</b> (<code>wavs_*</code>, <code>partitura/</code>, MIDI).</p>
 <h3>Configuració de dreceres</h3>

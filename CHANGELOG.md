@@ -5,6 +5,114 @@ Versions amb tag git (`v0.1-punt-control` … `v0.9.2-checkpoint`).
 
 ## [0.9.4] — 2026-11-18
 
+### Corregit — El gràfic BPM no salta a 0 amb zoom (2026-12-03)
+- Clicar al marge esquerre del gràfic amb una vista desplaçada ja no envia el
+  cursor a l’inici de la cançó: el temps es limita a la vora esquerra visible.
+- Test de regressió amb vista `50–60 s`.
+
+### Documentat — La caché `analisi` només guarda dades crues (2026-12-03)
+- `saneja_analisi()` descarta la caché si només hi ha metadades o BPM; el BPM
+  efectiu viu a `tempo` i els beats a `analisi_beats`.
+- Test que comprova que una anàlisi només de BPM no deixa `analisi` al
+  `.acproj` però conserva el BPM del projecte.
+
+### Canviat — El `.acproj` ja no guarda el camp mort `vista` (2026-12-03)
+- S’elimina `vista` del document de projecte i del constructor de `Projecte`.
+- En obrir projectes antics, el camp es descarta; no s’aplica ni es torna a
+  escriure.
+- El missatge de canvis sense desar ja no promet recuperar la vista.
+- Tests de roundtrip i de descart del camp antic.
+
+### Corregit — El fallback de fase local revalida el refit (2026-12-03)
+- Després de llevar el tram desplaçat, el model constant reajustat ha de passar
+  les mateixes comprovacions que un constant normal: p95, error final,
+  cobertura i `e_bpm`.
+- Si el refit no les passa, no es declara `ESTABLE`; es continua amb la
+  segmentació normal o es retorna `RUBATO`.
+- Test de regressió amb un refit que supera la tolerància d’e_bpm.
+
+### Corregit — La detecció per trams respecta inici/final a tots els motors (2026-12-03)
+- En modes `fixa`, `encaix` i `adaptatiu`, la detecció deixa d’executar-se
+  sobre regions de cobertura que inclouen la introducció o la cua: només
+  detecta dins de `inici_analisi`–`final_analisi`.
+- Fora del rang es conserven els trams que ja hi ha al model; si no n’hi ha,
+  es reconstrueixen amb la lògica de pickup i cua de v2, sense tornar a
+  detectar l’àudio.
+- També s’aplica a la detecció v2 per regions i al fallback global.
+- Tests d’una regió, dues regions retallades, conservació d’extrems i
+  pickup/cua quan el model no en té.
+
+### Corregit — MIDI: compàs als trams i marcadors actius filtrats (2026-12-03)
+- Els markers automàtics de cada tram porten el compàs i la unitat:
+  `Tram 1 · 4/4|negra`, `Tram 2 · 6/8|negra_punt` (i `· rubato` si escau).
+- Els marcadors humans `compas`, `inici_analisi` i `final_analisi` ja no
+  generen un `Marker` propi: el compàs viatja als trams automàtics i
+  inici/final són referències internes d’anàlisi.
+- Els marcadors normals i de secció exporten el seu text lliure
+  (`Solo`, `Tornada`…); si no en tenen, mantenen `Marcador`/`Secció`.
+- L’export usa els mapes vius de tipus/text del visor, no només el CSV.
+- Tests de markers automàtics, filtrage d’actius, text lliure i export des
+  del visor.
+
+### Canviat — Gràfic BPM: escala en BPM intern i etiqueta amb unitat (2026-12-03)
+- L'escala vertical del gràfic torna a ser el **BPM intern** (negres/minut),
+  coherent amb el mapa i amb el timeline.
+- Cada etiqueta mostra el BPM intern del tram i la seua **unitat de pols**
+  (`135 BPM · Negra amb punt`, etc.), perquè la unitat no es perda quan
+  l'escala és interna.
+- Tooltip i docstring actualitzats; test de segments i etiquetes ajustat.
+
+### Corregit — La Guia ràpida s’actualitza amb els marcadors (2026-12-03)
+- El visor emet `marcadorsCanviats` sempre que es repinta la llista de
+  marcadors: alta, edició, moviment, conversió, esborrat i undo/refer.
+- La finestra connecta eixe senyal a `_refresca_guia`, així que el comptador
+  de canvis de compàs, el rang d’anàlisi i el pas recomanat no queden vells
+  quan el marcador es crea des de la barra, el menú o la llista.
+- Test de senyal de refresc.
+
+### Corregit — Temps 1 amb regions d’unitats diferents (2026-12-03)
+- En mapes amb regions de compàs de pols diferent (p. ex. 6/8 amb negra amb
+  punt i 4/4 amb negra), el càlcul dels Temps 1 usa la unitat del tram que
+  conté cada beat, no una única unitat global.
+- Això evita que, després d’editar un beat, una regió compti amb el nombre de
+  polsos de l’altra.
+- Test de regressió amb 6/8 + 4/4 i unitat global diferent.
+
+### Corregit — El rang d’anàlisi només compta marcadors vius (2026-12-03)
+- `rang_analisi()` ara filtra les metadades pels temps que existeixen a la
+  llista de marcadors, retalla el rang a la durada de la WAV i rebutja el rang
+  si queda invertit o buit.
+- En carregar `marcadors.csv`, els tipus i textos s’alineen amb la llista
+  normalitzada: s’ignoren duplicats propers, temps negatius i temps que la
+  llista ha descartat.
+- Tests de rang fora de durada, metadades òrfenes i CSV amb files
+  normalitzades.
+
+### Corregit — Convertir un marcador a compàs demana compàs i unitat (2026-12-03)
+- L’acció **Marcador → compàs** del menú contextual ja no deixa un marcador
+  inert: obri el diàleg de compàs/unitat i desa el text canònic
+  (`6/8|negra_punt`, etc.).
+- En convertir un `compas` a un altre tipus s’elimina el text de compàs perquè
+  no quede com a anotació enganyosa.
+- Tests de conversió amb diàleg i de neteja del text.
+
+### Corregit — Esborrar un marcador pel menú contextual neteja les metadades (2026-12-03)
+- El menú contextual de la llista de marcadors ja passa pel mateix camí que la
+  tecla Del: elimina el temps, el tipus i el text, actualitza la vista i desa
+  `marcadors.csv`.
+- Un `inici_analisi`, `final_analisi` o `compas` esborrat ja no continua
+  comptant a la detecció ni a la Guia ràpida.
+- Test de regressió amb desfer/refer i comprovació del CSV.
+
+### Corregit — Editar l’àudio conserva els marcadors actius (2026-12-03)
+- Retallar l’inici/final o afegir silenci ja no converteix
+  `inici_analisi`, `final_analisi` ni `compas` en `seccio`.
+- El tipus i el text dels marcadors es desplacen amb l’edició, es descarten si
+  queden fora de la nova durada i entren a l’undo/refer amb la resta del model.
+- La quadratura d’extrems conserva el mateix comportament i els seus textos.
+- Tests de transformació pura i del visor amb desat/recàrrega de
+  `marcadors.csv`.
+
 ### Afegit — Graella de beats editable per construir el mapa (2026-12-01)
 - Nova eina **Edita beats** a la barra **Treball**: activa la selecció i el
   drag de beats sobre l'ona. Arrossegar un beat mou **tota la cua** el mateix

@@ -214,18 +214,27 @@ def rang_analisi(marques, tipus, durada=0.0):
 
     Els marcadors d'anàlisi són anotacions independents; esta funció només
     en calcula el rang. Si falten, estan duplicats o no són coherents, retorna
-    `None` i el cridador ha de demanar a l'usuari que els defense.
+    `None` i el cridador ha de demanar a l'usuari que els defense. Només
+    compten les metadades que corresponen a un marcador viu de `marques`.
     """
     if not isinstance(tipus, dict):
         return None
+    vius = set()
+    for m in (marques or ()):
+        try:
+            vius.add(round(float(m), 6))
+        except (TypeError, ValueError):
+            continue
     inici = []
     final = []
     for t, tp in tipus.items():
         if tp not in TIPUS_ANALISI:
             continue
         try:
-            v = float(t)
+            v = round(float(t), 6)
         except (TypeError, ValueError):
+            continue
+        if v not in vius:
             continue
         if tp == "inici_analisi":
             inici.append(v)
@@ -234,12 +243,14 @@ def rang_analisi(marques, tipus, durada=0.0):
     if len(inici) != 1 or len(final) != 1:
         return None
     a, b = float(inici[0]), float(final[0])
+    d = float(durada or 0.0)
+    if d > 0:
+        a = max(0.0, min(a, d))
+        b = max(0.0, min(b, d))
+    elif a < 0.0:
+        return None
     if b <= a:
         return None
-    if a < 0.0:
-        return None
-    if durada:
-        b = min(b, float(durada))
     return (a, b)
 
 

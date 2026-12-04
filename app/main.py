@@ -1631,6 +1631,67 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                     pass
         return resp == QMessageBox.Yes
 
+    def _completa_mapa_extrems(self, vr, trams, t0, t1, res):
+        """Completa un mapa detectat dins del rang amb el que hi ha fora.
+
+        Prioritat A: conservar els trams del model que ja ocupen les zones
+        exteriors. Si no n'hi ha, es reconstrueixen amb la lògica de pickup i
+        cua de v2, sense tornar a detectar l'àudio.
+        """
+        t0 = float(t0)
+        t1 = float(t1)
+        trams = [mapa_tempo.des_de_tupla(t) for t in (trams or ())]
+        durada = float(vr.audio["durada"])
+        actuals = [mapa_tempo.des_de_tupla(t)
+                   for t in (getattr(vr, "tempo_trams", None) or ())]
+
+        def _retalla(tr, ini, fi):
+            return mapa_tempo.TramMapa(
+                float(ini), float(fi), float(tr.bpm), tr.tipus,
+                tr.compassos, tr.agrupacio, None, tr.beat_unit)
+
+        cap = []
+        cua = []
+        for tr in actuals:
+            ini, fi = float(tr.ini), float(tr.fi)
+            if fi <= t0 + 1e-6:
+                cap.append(tr)
+            elif ini >= t1 - 1e-6:
+                cua.append(tr)
+            else:
+                if ini < t0 - 1e-6:
+                    cap.append(_retalla(tr, ini, t0))
+                if fi > t1 + 1e-6:
+                    cua.append(_retalla(tr, t1, fi))
+
+        if not cap and t0 > 1e-6:
+            lead = (res or {}).get("lead_in")
+            if lead:
+                cap = [mapa_tempo.TramMapa(
+                    0.0, t0, float(lead[2]), "normal",
+                    f"{int(lead[3])}/{int(lead[4])}",
+                    lead[6] if len(lead) > 6 else "", None,
+                    lead[5] if len(lead) > 5 else None)]
+            elif trams:
+                first = trams[0]
+                pm = (res or {}).get("pickup_meter") or (
+                    int(first.num), int(first.den))
+                cap = [mapa_tempo.TramMapa(
+                    0.0, t0, float(first.bpm), "normal",
+                    f"{int(pm[0])}/{int(pm[1])}", first.agrupacio, None,
+                    first.beat_unit)]
+
+        if not cua and t1 < durada - 1e-6 and trams:
+            last = trams[-1]
+            tm = (res or {}).get("tail_meter") or (
+                int(last.num), int(last.den))
+            cua = [mapa_tempo.TramMapa(
+                t1, durada, float(last.bpm), "normal",
+                f"{int(tm[0])}/{int(tm[1])}", last.agrupacio, None,
+                last.beat_unit)]
+
+        return list(cap) + list(trams) + list(cua)
+
     def _tempo_trams_fet(self, res):
         """Arriba el mapa de tempo per trams.
 
@@ -1683,7 +1744,9 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
         else:
             regs = (res or {}).get("meter_regions") or []
             lead = (res or {}).get("lead_in")
-            prefix = list((res or {}).get("prefix_trams") or ())
+            rang_detectat = (res or {}).get("rang_detectat")
+            prefix = ([] if rang_detectat
+                      else list((res or {}).get("prefix_trams") or ()))
             t0_pref = (res or {}).get("t0")
             if t0_pref is None and prefix:
                 t0_pref = float(prefix[-1][1])
@@ -1713,6 +1776,10 @@ class Finestra(QMainWindow, InfoBoxMixin, DragDropMixin, MenusMixin,
                         f"{int(t[3])}/{int(t[4])}", reg[5], None, reg[4]))
                 else:
                     nous.append(t)
+            if rang_detectat:
+                nous = self._completa_mapa_extrems(
+                    vr, nous, float(rang_detectat[0]),
+                    float(rang_detectat[1]), res)
             beats_mostrar = beats
             down_mostrar = downbeats
         beats_abans = list(getattr(vr, "qm_beats", None) or ())

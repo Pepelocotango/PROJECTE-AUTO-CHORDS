@@ -50,7 +50,8 @@ PROJECTE AUTO CHORDS/
 │       ├── build-windows.yml  🟢  # Windows x64: ZIP portable
 │       ├── qualitat.yml       🟢  # Fuzzer i proves sintètiques (no bloquejant)
 │       └── release.yml        🟢  # Release idempotent amb els últims artefactes verds
-├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (1 fitxer)
+├── 00PER FER/                     🟢  # Plans, auditories i instruccions pendents (2 fitxers)
+│   ├── AUDITORIA_BUGS_2026-12-03.md       🟢
 │   └── FLUX_MAPA_TEMPO_I_GRAELLA_BEATS.md 🟢
 ├── app/                           🟢  # Codi de l'aplicació (PyQt5) (84 fitxers)
 │   ├── __init__.py               🟢  # Auto Chords — paquet de l'aplicació.

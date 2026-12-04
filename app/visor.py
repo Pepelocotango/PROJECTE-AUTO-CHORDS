@@ -87,6 +87,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
     # missatge per a la caixa d'informacio (desfer/refer, etc.)
     infoMissatge = pyqtSignal(str)
     canvis = pyqtSignal()      # el model (acords/seccions) ha canviat per edició
+    # Els marcadors actius o les seues metadades han canviat: la guia i
+    # qualsevol panell que en depenga s'han de refrescar.
+    marcadorsCanviats = pyqtSignal()
     # El mapa de tempo/compàs ha canviat (diàleg, drag, undo…): la finestra
     # principal ha de refrescar els camps BPM/compàs del clip objectiu.
     tempoCanviat = pyqtSignal()
@@ -1521,13 +1524,19 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                     self.bpb = tr["bpb"]
                     self.beat_type = tr["beat_type"]
                     self.marcadors = tr["marcadors"]
-                    self.marcador_tipus = dict(
-                        tr.get("marcador_tipus")
-                        or {round(float(m), 6): "seccio"
-                            for m in self.marcadors})
-                    self.marcador_text = dict(
-                        tr.get("marcador_text")
-                        or getattr(self, "marcador_text", {}) or {})
+                    if "marcador_tipus" in tr:
+                        self.marcador_tipus = dict(
+                            tr.get("marcador_tipus") or {})
+                    else:
+                        self.marcador_tipus = {
+                            round(float(m), 6): "seccio"
+                            for m in self.marcadors}
+                    if "marcador_text" in tr:
+                        self.marcador_text = dict(
+                            tr.get("marcador_text") or {})
+                    else:
+                        self.marcador_text = dict(
+                            getattr(self, "marcador_text", {}) or {})
                     if "qm_beats" in tr:
                         self.qm_beats = list(tr.get("qm_beats") or [])
                         self.qm_downbeats = list(
@@ -1587,7 +1596,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
                 self.acords, self.seccions, self.tempo_trams, self.marcadors,
                 durada, operacio, delta, pos=self.pos,
                 loop_a=self.loop_a, loop_b=self.loop_b,
-                loop_on=self.loop_on)
+                loop_on=self.loop_on,
+                marcador_tipus=self.marcador_tipus,
+                marcador_text=self.marcador_text)
             if operacio == audio_edit.RETALLA_FINAL:
                 tr["durada"] = delta
             if operacio == audio_edit.RETALLA_INICI:
@@ -1619,7 +1630,9 @@ class Visor(QMainWindow, LlistesMixin, EditorMixin,
             tr = audio_edit.transforma_model_extrems(
                 self.acords, self.seccions, self.tempo_trams, self.marcadors,
                 durada, pla, pos=self.pos, loop_a=self.loop_a,
-                loop_b=self.loop_b, loop_on=self.loop_on)
+                loop_b=self.loop_b, loop_on=self.loop_on,
+                marcador_tipus=self.marcador_tipus,
+                marcador_text=self.marcador_text)
             self._marca_extrems_quadratura(tr, pla)
             delta_beats = (float(pla.get("delta_ini", 0.0))
                            if pla.get("aplica_inici") else 0.0)

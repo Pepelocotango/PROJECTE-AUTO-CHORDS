@@ -24,7 +24,15 @@ class TestTempoMidi(unittest.TestCase):
         ]
         ruta = os.path.join(tempfile.mkdtemp(), tempo_midi.NOM_MAPA_MIDI)
         tempo_midi.desa_mapa_midi(
-            ruta, trams, marques=[(1.0, "seccio"), 6.0])
+            ruta, trams,
+            marques=[
+                (1.0, "seccio", "Tornada"),
+                (2.0, "marcador", "Solo"),
+                (3.0, "inici_analisi", "Inici"),
+                (4.0, "final_analisi", "Final"),
+                (5.0, "compas", "6/8|negra_punt"),
+                6.0,
+            ])
         info = tempo_midi.llegeix_mapa_midi(ruta)
         self.assertEqual(info["format"], 1)
         self.assertEqual(info["n_tracks"], 1)
@@ -39,14 +47,17 @@ class TestTempoMidi(unittest.TestCase):
             [(e["cc"], e["bb"]) for e in info["timesig"]],
             [(24, 8), (36, 8)])
         textos = [e["text"] for e in info["markers"]]
-        self.assertIn("Tram 1 · 4/4", textos)
-        self.assertIn("Tram 2 · 6/8", textos)
-        self.assertIn("Secció", textos)
+        self.assertIn("Tram 1 · 4/4|negra", textos)
+        self.assertIn("Tram 2 · 6/8|negra_punt", textos)
+        self.assertIn("Tornada", textos)
+        self.assertIn("Solo", textos)
         self.assertIn("Marcador", textos)
-        self.assertNotIn("Fi", textos)
+        self.assertNotIn("Inici", textos)
+        self.assertNotIn("Final", textos)
+        self.assertNotIn("Compàs", textos)
         ticks = {e["text"]: e["tick"] for e in info["markers"]
-                 if e["text"] in ("Secció", "Marcador")}
-        self.assertEqual(ticks["Secció"], 960)
+                 if e["text"] in ("Tornada", "Marcador")}
+        self.assertEqual(ticks["Tornada"], 960)
         self.assertEqual(ticks["Marcador"], 4800)
         self.assertEqual(info["tempo"][-1]["tick"], info["end_tick"])
         self.assertAlmostEqual(

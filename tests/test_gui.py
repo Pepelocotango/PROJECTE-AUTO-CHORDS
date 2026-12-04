@@ -231,8 +231,7 @@ class TestObreDesa(BaseProjecte):
         _wav(wav)
         return projecte.Projecte.crea(os.path.join(self.td, nom), wav,
                                       bpm=120.0, bpb=3, fix=True,
-                                      opcions={"chords": {"foo": 1}},
-                                      vista={"zoom": 7})
+                                      opcions={"chords": {"foo": 1}})
 
     def test_obre_per_carpeta_i_per_fitxer(self):
         p = self._projecte()
@@ -241,14 +240,27 @@ class TestObreDesa(BaseProjecte):
         self.assertEqual(per_carpeta.dades["tempo"]["bpb"], 3)
         self.assertEqual(per_fitxer.dades["tempo"]["bpb"], 3)
 
-    def test_roundtrip_tempo_opcions_vista(self):
+    def test_roundtrip_tempo_opcions(self):
         p = self._projecte("RT")
         p.dades["tempo"]["bpm"] = 144.5
         p.desa()
         p2 = projecte.Projecte.obre(p.carpeta)
         self.assertEqual(p2.dades["tempo"]["bpm"], 144.5)
         self.assertEqual(p2.dades["opcions"], {"chords": {"foo": 1}})
-        self.assertEqual(p2.dades["vista"], {"zoom": 7})
+        self.assertNotIn("vista", p2.dades)
+
+    def test_projecte_antic_amb_vista_el_descarta(self):
+        p = self._projecte("V")
+        with open(p.ruta_acproj, encoding="utf-8") as f:
+            dades = json.load(f)
+        dades["vista"] = {"zoom": 7}
+        with open(p.ruta_acproj, "w", encoding="utf-8") as f:
+            json.dump(dades, f)
+        p2 = projecte.Projecte.obre(p.carpeta)
+        self.assertNotIn("vista", p2.dades)
+        p2.desa()
+        with open(p2.ruta_acproj, encoding="utf-8") as f:
+            self.assertNotIn("vista", json.load(f))
 
     def test_desa_es_valid_i_no_deixa_temporals(self):
         p = self._projecte("AT")
@@ -3862,13 +3874,21 @@ class TestGraficBpm(_timeline_layers___Base):
         self.assertEqual(g._segments(), [(0.0, 5.0, 120.0),
                                          (5.0, 10.0, 135.0)])
         self.assertEqual(g._etiqueta(trams[0]), "120 BPM · Negra")
-        self.assertEqual(g._etiqueta(trams[1]), "90 BPM · Negra amb punt")
+        self.assertEqual(g._etiqueta(trams[1]), "135 BPM · Negra amb punt")
 
     def test_tuples_antics_tambe_funcionen(self):
         g = GraficBpm()
         g.set_mapa([(0.0, 2.0, 100.0, 4, 4, "", 1, "negra")])
         self.assertEqual(g._segments(), [(0.0, 2.0, 100.0)])
         self.assertEqual(g._etiqueta(g._trams[0]), "100 BPM · Negra")
+
+    def test_clic_al_marge_esquerre_amb_zoom_va_a_left(self):
+        g = GraficBpm()
+        g.resize(200, GraficBpm.ALTURA)
+        g.set_view(50.0, 60.0)
+        self.assertAlmostEqual(g._temps_de_x(0.0), 50.0)
+        self.assertAlmostEqual(g._temps_de_x(5.0), 50.0)
+        self.assertAlmostEqual(g._temps_de_x(200.0), 60.0)
 
     def test_x_alineada_amb_el_rang_visible(self):
         g = GraficBpm()
@@ -4537,6 +4557,76 @@ class TestArrossegaMarcadorsVisor(unittest.TestCase):
         self.assertEqual(
             pipeline.llegeix_marcadors_tipus(self.sortida)[1.0], "seccio")
 
+    def test_esborra_pel_menu_contextual_neteja_tipus_i_text(self):
+        self.v.marcador_tipus = {
+            1.0: "inici_analisi",
+            6.0: "final_analisi",
+        }
+        self.v._pinta_marcadors()
+        self.v._undo_base = self.v._estat_complet()
+        self.assertEqual(self.v.rang_analisi(), (1.0, 6.0))
+        t = self.v.llista_marcadors
+        item = t.item(0, 0)
+        pos = t.visualItemRect(item).center()
+        orig = QMenu.exec_
+
+        def fake(menu, pos, *a):
+            return next(
+                act for act in menu.actions() if "Elimina" in act.text())
+        QMenu.exec_ = fake
+        try:
+            self.v._menu_marcador_llista(pos)
+        finally:
+            QMenu.exec_ = orig
+        self.assertEqual(self.v.marcadors, [6.0])
+        self.assertNotIn(1.0, self.v.marcador_tipus)
+        self.assertNotIn(1.0, self.v.marcador_text)
+        self.assertIsNone(self.v.rang_analisi())
+        self.assertEqual(
+            pipeline.llegeix_marcadors_tipus(self.sortida),
+            {6.0: "final_analisi"})
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(self.sortida), {6.0: "Outro"})
+        self.v.undo()
+        self.assertEqual(self.v.marcadors, [1.0, 6.0])
+        self.assertEqual(self.v.marcador_tipus[1.0], "inici_analisi")
+        self.assertEqual(self.v.marcador_text[1.0], "Hola")
+        self.assertEqual(self.v.rang_analisi(), (1.0, 6.0))
+
+    def test_marcador_emet_senyal_per_refrescar_la_guia(self):
+        vist = []
+        self.v.marcadorsCanviats.connect(lambda: vist.append(True))
+        self.assertTrue(self.v.afegeix_marcador_lliure(3.0))
+        self.assertTrue(vist)
+
+    def test_converteix_marcador_a_compas_guarda_text(self):
+        class _Dialeg:
+            def __init__(self, *a, **k):
+                pass
+
+            def exec_(self):
+                return True
+
+            def resultat(self):
+                return 6, 8, "negra_punt"
+
+        with patch("app.dialegs.DialegMarcadorCompas", _Dialeg):
+            self.assertTrue(self.v.converteix_marcador(1.0, "compas"))
+        self.assertEqual(self.v.marcador_tipus[1.0], "compas")
+        self.assertEqual(self.v.marcador_text[1.0], "6/8|negra_punt")
+        self.assertEqual(
+            pipeline.llegeix_marcadors_tipus(self.sortida)[1.0], "compas")
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(self.sortida)[1.0],
+            "6/8|negra_punt")
+
+    def test_converteix_compas_a_seccio_elimina_text_de_compas(self):
+        self.v.marcador_tipus[1.0] = "compas"
+        self.v.marcador_text[1.0] = "6/8|negra_punt"
+        self.assertTrue(self.v.converteix_marcador(1.0, "seccio"))
+        self.assertEqual(self.v.marcador_tipus[1.0], "seccio")
+        self.assertNotIn(1.0, self.v.marcador_text)
+
     def test_edita_text_des_de_la_taula(self):
         self.v._omple_llista_marcadors()
         it = self.v.llista_marcadors.item(0, 2)
@@ -4706,6 +4796,34 @@ class TestEdicioAudioVisor(unittest.TestCase):
         self.assertEqual(self.v.marcadors, [2.0, 7.0])
         self.assertEqual(self.v.pos, 4.0)
         self.assertEqual((self.v.loop_a, self.v.loop_b), (2.0, 7.0))
+
+    def test_edicio_audio_preserva_marcadors_actius(self):
+        from app import audio_edit
+        self.v.marcador_tipus = {
+            1.0: "inici_analisi",
+            6.0: "compas",
+        }
+        self.v.marcador_text = {6.0: "6/8|negra_punt"}
+        self.v._undo_base = self.v._estat_complet()
+        self.v._on_audio_edit_requested(audio_edit.SILENCI_INICI, 1000)
+        self.assertEqual(self.v.marcadors, [2.0, 7.0])
+        self.assertEqual(self.v.marcador_tipus, {
+            2.0: "inici_analisi",
+            7.0: "compas",
+        })
+        self.assertEqual(self.v.marcador_text, {7.0: "6/8|negra_punt"})
+        self.assertEqual(
+            pipeline.llegeix_marcadors_tipus(self.sortida),
+            {2.0: "inici_analisi", 7.0: "compas"})
+        self.assertEqual(
+            pipeline.llegeix_marcadors_text(self.sortida),
+            {7.0: "6/8|negra_punt"})
+        self.v.undo()
+        self.assertEqual(self.v.marcador_tipus, {
+            1.0: "inici_analisi",
+            6.0: "compas",
+        })
+        self.assertEqual(self.v.marcador_text, {6.0: "6/8|negra_punt"})
 
     def test_edicio_audio_amb_candau_n_no_toca_audio_ni_model(self):
         from app import audio_edit
@@ -6273,10 +6391,21 @@ class TestProteccionsDocument(unittest.TestCase):
         p2 = projecte.Projecte.obre(p.ruta_acproj)
         self.assertNotIn("analisi", p2.dades)
 
+    def test_bpm_only_no_deixa_caché_i_el_tempo_es_conserva(self):
+        p = self._projecte()
+        p.dades["tempo"]["bpm"] = 144.5
+        p.dades["analisi"] = {"bpm": 144.5, "bpb": 4,
+                              "chords": [], "segments": []}
+        p.desa()
+        p2 = projecte.Projecte.obre(p.carpeta)
+        self.assertNotIn("analisi", p2.dades)
+        self.assertEqual(p2.dades["tempo"]["bpm"], 144.5)
+
     def test_saneja_analisi_detecta_el_limit(self):
         petit = {"chords": [[0.0, "C"]]}
         self.assertIsNotNone(projecte.saneja_analisi(petit))
         self.assertIsNone(projecte.saneja_analisi({}))
+        self.assertIsNone(projecte.saneja_analisi({"bpm": 120, "bpb": 4}))
         self.assertIsNone(projecte.saneja_analisi({"chords": "x"}))
 
     def test_desa_deixa_la_copia_bak(self):
@@ -7313,6 +7442,146 @@ class TestTempoPerTramsGui(unittest.TestCase):
                 [(2.0, 10.0)])
         finally:
             fil.wait(500)
+
+    def test_fil_encaix_amb_una_regio_respecta_el_rang_dels_marcadors(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def get(self, k, default=None):
+                return {"beats": [2.0, 2.5, 3.0, 3.5],
+                        "downbeats": [2.0, 4.0],
+                        "bpm": 120.0}.get(k, default)
+
+        def _detecta_rang(wav, ini, fi, **kw):
+            cridats.append((float(ini), float(fi)))
+            return _Det()
+
+        def _mapa(beats, durada, **kw):
+            vist["durada"] = float(durada)
+            vist["beats"] = list(beats)
+            return ([(0.0, float(durada), 120.0, 4, 4)], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 4, 0.005, motor="qm",
+            beat_unit="negra", mode="encaix",
+            rang_marcadors=(2.0, 10.0),
+            meter_regions=[(0.0, 20.0, 4, 4, "negra", "")])
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          side_effect=_detecta_rang), \
+                patch.object(feines.pipeline, "mapa_tempo_de_beats",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(cridats, [(2.0, 10.0)])
+            self.assertAlmostEqual(vist.get("durada"), 8.0)
+            self.assertEqual(
+                [(round(float(t[0]), 3), round(float(t[1]), 3))
+                 for t in vist.get("trams", [])],
+                [(2.0, 10.0)])
+        finally:
+            fil.wait(500)
+
+    def test_fil_encaix_amb_dos_regions_retalla_al_rang(self):
+        from app import feines
+        vist = {}
+        cridats = []
+
+        class _Det:
+            def get(self, k, default=None):
+                return {"beats": [2.0, 2.5, 3.0, 3.5],
+                        "downbeats": [2.0, 4.0],
+                        "bpm": 120.0}.get(k, default)
+
+        def _detecta_rang(wav, ini, fi, **kw):
+            cridats.append((float(ini), float(fi), kw.get("beat_unit")))
+            return _Det()
+
+        def _mapa(beats, durada, **kw):
+            return ([(0.0, float(durada), 120.0, int(kw["num"]),
+                      int(kw["den"]))], [])
+
+        fil = feines.FilTempoTrams(
+            self.wav, 20.0, 4, 4, 4, 0.005, motor="qm",
+            beat_unit="negra", mode="encaix",
+            rang_marcadors=(2.0, 15.0),
+            meter_regions=[(0.0, 10.0, 6, 8, "negra_punt", ""),
+                           (10.0, 20.0, 4, 4, "negra", "")])
+        with patch.object(feines.beats_mod, "detecta_rang",
+                          side_effect=_detecta_rang), \
+                patch.object(feines.pipeline, "mapa_tempo_de_beats",
+                             side_effect=_mapa):
+            fil.feta.connect(lambda r: vist.update(r))
+            fil.run()
+        try:
+            self.assertEqual(cridats, [
+                (2.0, 10.0, "negra_punt"), (10.0, 15.0, "negra")])
+            self.assertEqual(
+                [(round(float(t[0]), 3), round(float(t[1]), 3))
+                 for t in vist.get("trams", [])],
+                [(2.0, 10.0), (10.0, 15.0)])
+        finally:
+            fil.wait(500)
+
+    def test_tempo_trams_fet_conserva_extrems_fora_del_rang(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        vr.tempo_trams = [mapa_tempo.TramMapa(
+            0.0, 20.0, 120.0, "normal", "4/4", "", 10, "negra")]
+        res = {
+            "trams": [(2.0, 10.0, 100.0, 4, 4)],
+            "beats": [], "downbeats": [], "abast": "tot",
+            "preview": False,
+            "meter_regions": [(0.0, 20.0, 4, 4, "negra", "")],
+            "rang_detectat": (2.0, 10.0),
+            "pickup_meter": (4, 4), "tail_meter": (4, 4),
+            "mode": "encaix", "bpm_base": 100.0, "motor": "qm",
+        }
+        with patch.object(vr, "aplica_tempo_validat",
+                          return_value=True) as aplica:
+            self.w._tempo_trams_fet(res)
+        nous = aplica.call_args.args[0]
+        self.assertEqual(
+            [(round(float(t.ini), 3), round(float(t.fi), 3),
+              round(float(t.bpm), 3)) for t in nous],
+            [(0.0, 2.0, 120.0), (2.0, 10.0, 100.0),
+             (10.0, 20.0, 120.0)])
+
+    def test_completa_mapa_conserva_els_trams_de_fora_del_rang(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        vr.tempo_trams = [
+            mapa_tempo.TramMapa(0.0, 5.0, 120.0, "normal", "4/4", "", 5,
+                                "negra"),
+            mapa_tempo.TramMapa(5.0, 15.0, 90.0, "normal", "3/4", "", 5,
+                                "negra"),
+            mapa_tempo.TramMapa(15.0, 20.0, 80.0, "normal", "4/4", "", 5,
+                                "negra"),
+        ]
+        cos = [mapa_tempo.TramMapa(
+            5.0, 15.0, 100.0, "normal", "4/4", "", 5, "negra")]
+        out = self.w._completa_mapa_extrems(vr, cos, 5.0, 15.0, {})
+        self.assertEqual([(round(t.ini, 3), round(t.fi, 3), t.bpm)
+                          for t in out],
+                         [(0.0, 5.0, 120.0), (5.0, 15.0, 100.0),
+                          (15.0, 20.0, 80.0)])
+
+    def test_completa_mapa_crea_pickup_i_cua_si_no_hi_ha_trams(self):
+        from app import mapa_tempo
+        vr = self.w.visor_ref
+        vr.tempo_trams = []
+        cos = [mapa_tempo.TramMapa(
+            2.0, 10.0, 120.0, "normal", "4/4", "", 4, "negra")]
+        out = self.w._completa_mapa_extrems(
+            vr, cos, 2.0, 10.0, {"pickup_meter": (4, 4),
+                                 "tail_meter": (4, 4)})
+        self.assertEqual([(round(t.ini, 3), round(t.fi, 3))
+                          for t in out],
+                         [(0.0, 2.0), (2.0, 10.0), (10.0, 20.0)])
+        self.assertEqual(out[0].bpm, 120.0)
+        self.assertEqual(out[-1].bpm, 120.0)
 
     def test_fil_encaix_detecta_per_regio(self):
         from app import feines

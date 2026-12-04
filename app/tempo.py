@@ -1411,9 +1411,10 @@ def normalitza_regions_compas(regions, durada, num=4, den=4,
 
     L'entrada pot ser una llista de tuples ``(ini, fi, num, den[, unitat
     [, agrupació]])``, diccionaris o objectes amb eixos camps. Les regions
-    del mateix compàs i unitat se separen només si l'usuari ha posat una
-    frontera de compàs real. No s'infereix cap compàs: el que arriba és el
-    que mana.
+    veïnes amb el mateix compàs, unitat i agrupació es fusionen: una
+    frontera de marcador del mateix metre no crea un tall addicional. Per a
+    canviar de regió cal canviar el compàs o la unitat. No s'infereix cap
+    compàs: el que arriba és el que mana.
     """
     durada = float(durada or 0.0)
     if durada <= 0:
@@ -1778,7 +1779,7 @@ def classifica_i_segmenta(beats, *, downbeats=None, num=4, den=4,
                          float(np.median(rr[i:j]))))
         buenos = [bts[k] for k in range(n) if not bad[k]]
         st_in = _stats(buenos)
-        if st_in is None:
+        if st_in is None or not _valida_fit(st_in):
             return None
         out = dict(diag)
         out.update({

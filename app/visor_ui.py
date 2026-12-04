@@ -140,8 +140,8 @@ class VisorUIMixin:
             visor.sortida = self.sortida or pipeline.carpeta_sortida(wav)
             visor.canvis.connect(self._marca_dirty)   # edicions → projecte «brut»
             visor.beatsChanged.connect(self._on_beats_desplacats)
-            for senyal in (visor.canvis, visor.beatsChanged,
-                           visor.tempoCanviat):
+            for senyal in (visor.canvis, visor.marcadorsCanviats,
+                           visor.beatsChanged, visor.tempoCanviat):
                 try:
                     senyal.disconnect(self._refresca_guia)
                 except (TypeError, AttributeError, RuntimeError):

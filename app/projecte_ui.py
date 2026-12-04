@@ -98,7 +98,7 @@ class ProjecteMixin:
                     "de continuar?")
         box.setInformativeText(
             "La cançó (acords i estructura) es desa automàticament; el que no "
-            "es desa són els ajustos del projecte (tempo, compàs, mode, vista).")
+            "es desa són els ajustos del projecte (tempo, compàs i mode).")
         b_desa = box.addButton("Desa", QMessageBox.AcceptRole)
         box.addButton("Descarta", QMessageBox.DestructiveRole)
         b_canc = box.addButton("Cancel·la", QMessageBox.RejectRole)

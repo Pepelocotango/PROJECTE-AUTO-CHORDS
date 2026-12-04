@@ -1491,6 +1491,24 @@ class TestExportEstructuraIndependentDeAnalisi(unittest.TestCase):
         self.assertEqual(kw["bpm_unit"], "negra_punt")
         w.close()
 
+    def test_export_midi_usa_marcadors_vius_amb_text(self):
+        w, _s = _export_neteja_estructura___finestra(amb_estructura=False)
+        vr = w.visor_ref
+        vr.marcadors = [0.5, 1.0, 1.5]
+        vr.marcador_tipus = {
+            0.5: "marcador",
+            1.0: "inici_analisi",
+            1.5: "compas",
+        }
+        vr.marcador_text = {0.5: "Solo", 1.5: "6/8|negra_punt"}
+        kw = w._prepara_export()
+        self.assertEqual(kw["marques"], [
+            (0.5, "marcador", "Solo"),
+            (1.0, "inici_analisi", ""),
+            (1.5, "compas", "6/8|negra_punt"),
+        ])
+        w.close()
+
     def test_visor_export_directe_usa_unitat_tram0(self):
         """`Visor.exporta()` ha de passar la unitat del tram 0."""
         w, _s = _export_neteja_estructura___finestra(amb_estructura=False)
@@ -3227,6 +3245,12 @@ class ExportPipelineTests(unittest.TestCase):
         self.assertIsNone(M.rang_analisi([1.0], {1.0: "inici_analisi"}, 10.0))
         self.assertIsNone(M.rang_analisi([2.0, 1.0], {
             1.0: "final_analisi", 2.0: "inici_analisi"}, 10.0))
+        self.assertIsNone(M.rang_analisi(
+            [25.0, 30.0],
+            {25.0: "inici_analisi", 30.0: "final_analisi"}, 20.0))
+        self.assertIsNone(M.rang_analisi(
+            [1.0],
+            {1.0: "inici_analisi", 2.0: "final_analisi"}, 10.0))
         self.assertTrue(M.es_tipus_valid("inici_analisi"))
         self.assertTrue(M.es_tipus_valid("final_analisi"))
         self.assertFalse(M.es_tipus_valid("desconegut"))

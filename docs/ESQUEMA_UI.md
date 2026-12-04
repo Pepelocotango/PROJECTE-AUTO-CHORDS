@@ -157,7 +157,10 @@ Títol: «**Auto Chords**» — o «**<nom del projecte> — Auto Chords**» qua
 
 - **`Fitxer ▸ Exporta mapa de tempo (MIDI)…`** desa només el mapa de
   tempo/compàs com a **Standard MIDI File tipus 1** (pista de conductor):
-  `Set Tempo`, `Time Signature`, markers de tram i marcadors de compàs/secció;
+  `Set Tempo`, `Time Signature`, markers de tram amb `x/x|unitat` i
+  marcadors normals/secció amb el seu text; `inici_analisi`, `final_analisi`
+  i `compas` no generen un marker addicional perquè els trams ja porten el
+  compàs;
   `mapa_tempo/mapa_tempo.mid` automàticament.
 - **`Fitxer ▸ Restaura una còpia de seguretat…`** llista les carpetes de
   `backup/` (les més noves primer). Abans de restaurar crea una còpia de

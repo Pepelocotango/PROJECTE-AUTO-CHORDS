@@ -216,6 +216,37 @@ class TestTransformaModelAudio(unittest.TestCase):
         self.assertEqual(nou["seccions"][-1], (4.0, 10.0, "B", "B"))
         self.assertEqual(nou["trams"][-1], (4.0, 10.0, 90.0, 3, 4))
 
+    def test_retalla_inici_conserva_tipus_i_text_dels_marcadors(self):
+        nou = edita.transforma_model(
+            self.acords, self.seccions, self.trams, [1.0, 5.0],
+            durada=8.0, operacio=edita.RETALLA_INICI, delta=2.0,
+            marcador_tipus={1.0: "inici_analisi", 5.0: "compas"},
+            marcador_text={5.0: "6/8|negra_punt"})
+        self.assertEqual(nou["marcadors"], [3.0])
+        self.assertEqual(nou["marcador_tipus"], {3.0: "compas"})
+        self.assertEqual(nou["marcador_text"], {3.0: "6/8|negra_punt"})
+
+    def test_silenci_inici_desplaca_tipus_i_text_dels_marcadors(self):
+        nou = edita.transforma_model(
+            self.acords, self.seccions, self.trams, [1.0, 5.0],
+            durada=8.0, operacio=edita.SILENCI_INICI, delta=2.0,
+            marcador_tipus={1.0: "inici_analisi", 5.0: "compas"},
+            marcador_text={5.0: "4/4|negra"})
+        self.assertEqual(nou["marcadors"], [3.0, 7.0])
+        self.assertEqual(nou["marcador_tipus"],
+                         {3.0: "inici_analisi", 7.0: "compas"})
+        self.assertEqual(nou["marcador_text"], {7.0: "4/4|negra"})
+
+    def test_retalla_final_descarta_tipus_i_text_fora_del_model(self):
+        nou = edita.transforma_model(
+            self.acords, self.seccions, self.trams, [1.0, 5.0],
+            durada=8.0, operacio=edita.RETALLA_FINAL, delta=3.0,
+            marcador_tipus={1.0: "inici_analisi", 5.0: "compas"},
+            marcador_text={1.0: "inici", 5.0: "4/4|negra"})
+        self.assertEqual(nou["marcadors"], [1.0])
+        self.assertEqual(nou["marcador_tipus"], {1.0: "inici_analisi"})
+        self.assertEqual(nou["marcador_text"], {1.0: "inici"})
+
 
 class TestQuadraturaExtrems(unittest.TestCase):
     """Càlcul pur de N i plans d'inici/final (sense Qt)."""
@@ -386,6 +417,21 @@ class TestQuadraturaExtrems(unittest.TestCase):
             self.assertAlmostEqual(float(t.n), round(float(t.n)), 6)
         self.assertNotAlmostEqual(
             float(tr["trams"][-1].n), round(float(tr["trams"][-1].n)), 6)
+
+    def test_model_inici_preserva_tipus_i_text_dels_marcadors(self):
+        acords = [pipeline.Clip(0.0, self.durada, ("C", "0"))]
+        seccions = [(0.0, self.durada, "A", "A")]
+        p = edita.planifica_extrems(
+            self.durada, 44100, self.trams, t_temps1=1.8, n_ini=1)
+        tr = edita.transforma_model_extrems(
+            acords, seccions, self.trams, [2.0], self.durada, p,
+            marcador_tipus={2.0: "inici_analisi"},
+            marcador_text={2.0: "6/8|negra_punt"})
+        esperat = 2.0 + p["delta_ini"]
+        self.assertAlmostEqual(tr["marcadors"][0], esperat, 9)
+        k = round(esperat, 6)
+        self.assertEqual(tr["marcador_tipus"], {k: "inici_analisi"})
+        self.assertEqual(tr["marcador_text"], {k: "6/8|negra_punt"})
 
     def test_model_final_retalla_i_protegeix(self):
         acords = [pipeline.Clip(0.0, self.durada, ("C", "0"))]

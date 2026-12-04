@@ -7,7 +7,7 @@
 >
 > **v0.9.4** · Estat: **flux de producte estable (almenys a Linux)** · **punt de
 > recuperació** per a futures iteracions · Última `make check` completa:
-> **1.821 tests** (1 omès) i `pyflakes` net; el recompte viu és al CI.
+> **1.908 tests** (1 omès) i `pyflakes` net; el recompte viu és al CI.
 >
 > 📌 Aquest fitxer és el full **viu**. L'històric (Fases A–E, anàlisi multi-SO,
 > graella/PPQ, obertura tecnològica, brainstorms originals, notes…) és a
@@ -50,7 +50,7 @@ de la GUI**; l'embolcall (avui **PyQt5**) es pot canviar. Restricció:
 
 ---
 
-## 2. Estat actual i relleu de sessió (2026-11-27)
+## 2. Estat actual i relleu de sessió (2026-11-27; actualitzat 2026-12-03)
 
 > **Norma per a agents:** actualitzar esta secció en plegar (reescriure-la, no
 > incrementalment). L'historial de canvis és al [`CHANGELOG.md`](CHANGELOG.md);
@@ -98,12 +98,12 @@ d'implementació P0–P3 a `docs/recerca/software per comparar.md`.
 
 **Estat verificat:** canvi del metrònom verificat amb `make compile`,
 `make lint`, `make docs-check` i `MetronomTests` (32 OK). L'última `make check`
-completa local (2026-11-27, abans d'este canvi) tenia **1.821 tests** (1 omès),
-`pyflakes` net i tots els `docs-check` OK. La suite sencera posterior queda
-pendent d'executar amb OK de l'operador. Versió **0.9.4**, sense push.
+local (2026-12-03) dona **1.908 tests** (1 omès), `pyflakes` net i tots els
+`docs-check` OK. Versió **0.9.4**, sense push.
 
 **Pendent:**
-- Executar `make check` sencer després del canvi del metrònom (cal OK).
+- Revalidar el flux de tempo/marcadors amb el corpus real després de les
+  correccions A1–A8 de l’auditoria del 2026-12-03.
 - Publicar `v0.9.4` quan l'operador ho ordene (tags locals sense pujar).
 - Fase 10: motor de detecció amb corpus real (bloquejat pel corpus manual).
 - Fase 12: congelació, higiene i CI; CI automàtic en push/PR encara no activat.
@@ -116,8 +116,10 @@ pendent d'executar amb OK de l'operador. Versió **0.9.4**, sense push.
 **Decisions vigents:** `N` enter a tots els clips excepte l'últim; només
 **Ajusta final WAV** força la cua entera. El rubato no hereta ni canvia cap
 camp. Els candaus són globals, màxim dos; l'anàlisi automàtica no en queda
-bloquejada. L'export usa sempre la unitat del tram 0. Els marcadors són
-anotacions independents (ara amb text) i no influeixen en tempo/estructura.
+bloquejada. L'export usa sempre la unitat del tram 0. Els marcadors normals
+(`marcador`, `seccio`) són anotacions independents (ara amb text);
+`inici_analisi`/`final_analisi` delimiten el rang i `compas` mana el compàs i
+la unitat en la detecció.
 Al metrònom, `Auto` = pols del tram + accents de compàs/grup i `Temps` =
 denominador + accent només al 1.
 

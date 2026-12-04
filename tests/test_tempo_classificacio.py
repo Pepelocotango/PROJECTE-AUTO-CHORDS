@@ -148,6 +148,17 @@ class TestClassificaTempo(unittest.TestCase):
         self.assertLess(r["diagnostic"]["e_p95_s"], 0.06)
         self.assertGreater(r["diagnostic"]["e_p95_original_s"], 0.06)
 
+    def test_fase_local_rebutja_un_refit_que_no_valida(self):
+        beats, db = _genera([(120, 64)], jitter=0.005)
+        for i in range(120, 136):
+            beats[i] = round(beats[i] + 0.28, 9)
+        # El model original pot semblar constant amb fase local, però després
+        # de llevar el tram desplaçat el refit supera esta tolerància d'e_bpm.
+        r = tempo.classifica_i_segmenta(
+            beats, downbeats=db, tolerancia_ms=40.0,
+            tolerancia_bpm=0.01)
+        self.assertNotEqual(r["estat"], "ESTABLE")
+
     def test_fase_local_no_accepta_canvi_de_periodicitat(self):
         beats, db = _genera([(120, 64)])
         # El tram no està només desplaçat: el seus intervals són un 20%

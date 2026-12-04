@@ -393,13 +393,28 @@ class FilTempoTrams(QThread):
                  for (a, b, bpm, n, d) in trams_loc]
         return trams, avisos
 
-    def _mapa_per_regio(self, motor):
+    def _regions_dins_rang(self):
+        """Regions de detecció retallades al rang dels marcadors."""
+        if self._rang_marcadors is None:
+            return list(self._meter_regions)
+        t0, t1 = self._rang_marcadors
+        out = []
+        for reg in self._meter_regions:
+            ini = max(float(t0), float(reg[0]))
+            fi = min(float(t1), float(reg[1]))
+            if fi - ini > 1e-6:
+                out.append((ini, fi, int(reg[2]), int(reg[3]),
+                            reg[4], reg[5] if len(reg) > 5 else ""))
+        return out
+
+    def _mapa_per_regio(self, motor, regions=None):
         """Detecta cada regió de compàs amb la seua unitat i la seua graella."""
         trams = []
         beats = []
         downbeats = []
         avisos = []
-        regions = list(self._meter_regions)
+        regions = list(self._regions_dins_rang()
+                       if regions is None else regions)
         for i, reg in enumerate(regions):
             if self._cancelat:
                 return None
@@ -437,6 +452,7 @@ class FilTempoTrams(QThread):
             "mode": self._mode,
             "sensibilitat": self._sens,
             "avisos": avisos,
+            "rang_detectat": self._rang_marcadors,
         }
 
     def _auto_v2_per_regio(self):
@@ -481,6 +497,7 @@ class FilTempoTrams(QThread):
             "mode": "encaix",
             "sensibilitat": self._sens,
             "avisos": list(avisos),
+            "rang_detectat": self._rang_marcadors,
         }
 
     def _auto_v2(self):
@@ -561,8 +578,14 @@ class FilTempoTrams(QThread):
                "meter_regions": list(self._meter_regions),
                "lead_in": self._lead_in, "preview": self._preview,
                "prefix_trams": list(self._prefix_trams),
+               "mode": self._mode, "pickup_meter": self._pickup_meter,
+               "tail_meter": self._tail_meter,
                "t0": (self._rang_marcadors[0]
-                      if self._rang_marcadors else None)}
+                      if self._rang_marcadors else None),
+               "t1": (self._rang_marcadors[1]
+                      if self._rang_marcadors else None),
+               "rang_detectat": (self._rang_marcadors
+                                 if self._mode != "v2" else None)}
         if self._cancelat:
             self.cancelat.emit()
             return
@@ -590,7 +613,8 @@ class FilTempoTrams(QThread):
                 self.feta.emit(res)
                 return
             if self._motor:
-                if self._mode != "v2" and self._meter_regions:
+                if (self._mode != "v2" and self._meter_regions
+                        and len(self._regions_dins_rang()) > 1):
                     per_regio = self._mapa_per_regio(self._motor)
                     if per_regio is not None:
                         res.update(per_regio)

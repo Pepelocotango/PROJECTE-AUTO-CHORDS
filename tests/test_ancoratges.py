@@ -73,6 +73,21 @@ class TestMarcadors(unittest.TestCase):
                          {1.5: "marcador", 4.25: "seccio"})
         self.assertEqual(pipeline.llegeix_marcadors(d, 60.0), [1.5, 4.25])
 
+    def test_tipus_i_text_ignoren_marcadors_normalitzats_fora(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        ruta = os.path.join(d, pipeline.NOM_MARCADORS)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("t_s,tipus,text\n")
+            f.write("1.000000,compas,4/4|negra\n")
+            f.write("1.001000,final_analisi,cua\n")
+            f.write("-1.000000,inici_analisi,fora\n")
+        self.assertEqual(pipeline.llegeix_marcadors(d, 60.0), [1.0])
+        self.assertEqual(pipeline.llegeix_marcadors_tipus(d),
+                         {1.0: "compas"})
+        self.assertEqual(pipeline.llegeix_marcadors_text(d),
+                         {1.0: "4/4|negra"})
+
     def test_csv_antic_de_dues_columnes_sense_text(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)

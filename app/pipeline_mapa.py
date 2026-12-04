@@ -101,27 +101,39 @@ def llegeix_marcadors(carpeta, durada=0.0):
     return _m.normalitza_marcadors(out, float(durada or 1e9))
 
 
+def _temps_marcadors_vius(carpeta):
+    """Temps normalitzats de la llista de marcadors del projecte."""
+    return {round(float(t), 6)
+            for t in llegeix_marcadors(carpeta, 0.0)}
+
+
 def llegeix_marcadors_tipus(carpeta):
     """Llig el mapa temps→tipus dels marcadors (buit si no n'hi ha)."""
+    vius = _temps_marcadors_vius(carpeta)
     out = {}
     for parts in _files_marcadors(carpeta):
-        t = float(parts[0])
+        t = round(float(parts[0]), 6)
+        if t not in vius:
+            continue
         tipus = parts[1].strip() if len(parts) > 1 else "seccio"
         tipus = TIPUS_MARCADOR_ALIAS.get(tipus, tipus)
         if tipus not in TIPUS_MARCADOR:
             tipus = "marcador"
-        out[round(t, 6)] = tipus
+        out[t] = tipus
     return out
 
 
 def llegeix_marcadors_text(carpeta):
     """Llig el mapa temps→text dels marcadors (només els que tenen text)."""
+    vius = _temps_marcadors_vius(carpeta)
     out = {}
     for parts in _files_marcadors(carpeta):
-        t = float(parts[0])
+        t = round(float(parts[0]), 6)
+        if t not in vius:
+            continue
         text = parts[2].strip() if len(parts) > 2 else ""
         if text:
-            out[round(t, 6)] = text
+            out[t] = text
     return out
 
 

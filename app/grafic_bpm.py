@@ -1,9 +1,9 @@
 """GraficBpm — resum visual dels canvis de BPM del mapa de tempo.
 
 És un widget compacte que viu davall del `TimelineView` i comparteix el seu
-rang visible. Dibuixa un esglaó per cada tram de `tempo_trams` i etiqueta el
-BPM mostrat (en la unitat de pols del tram) perquè l'usuari veja d'un colp
-d'ull on canvien el tempo i el compàs.
+rang visible. Dibuixa un esglaó per cada tram de `tempo_trams` en BPM intern
+(negres/minut) i etiqueta eixe BPM amb la unitat de pols del tram perquè
+l'usuari veja d'un colp d'ull on canvien el tempo i el compàs.
 
 No és model: només llig el mapa ja aplicat. No toca CSV, clips ni exports.
 """
@@ -39,8 +39,8 @@ class GraficBpm(QWidget):
         self.setMouseTracking(True)
         self.setToolTip(
             "Canvis de BPM del mapa de tempo. Clic o arrossegament: salta "
-            "a eixe punt. L'etiqueta mostra el BPM del tram en la seua "
-            "unitat de pols.")
+            "a eixe punt. L'escala és el BPM intern (negres/min); "
+            "l'etiqueta indica també la unitat de pols del tram.")
 
     # -- API -----------------------------------------------------------------
     def set_mapa(self, trams, unit="negra"):
@@ -101,11 +101,11 @@ class GraficBpm(QWidget):
 
     def _etiqueta(self, tr):
         u = self._unitat_de(tr, self._unit)
-        val = bpm_unit.de_quarter(self._bpm_de(tr), u)
+        val = self._bpm_de(tr)
         return f"{self._num(val)} BPM · {bpm_unit.etiqueta(u)}"
 
     def _segments(self):
-        """[(ini, fi, bpm)] amb trams vàlids i en ordre."""
+        """[(ini, fi, bpm intern)] amb trams vàlids i en ordre."""
         out = []
         for tr in self._trams:
             try:
@@ -129,7 +129,7 @@ class GraficBpm(QWidget):
         ample = max(1.0, self.width() - LEFT_PAD - RIGHT_PAD)
         t = self._left + (float(x) - LEFT_PAD) / ample * (
             self._right - self._left)
-        return max(0.0, min(t, self._right))
+        return max(self._left, min(t, self._right))
 
     def _y_de(self, valor, lo, hi, top, bottom):
         if abs(hi - lo) <= 1e-9:

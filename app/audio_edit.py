@@ -561,8 +561,31 @@ def _desplaca_seccions(seccions, delta):
     return list(seccions)
 
 
+def _normalitza_meta(mapa):
+    """Claus de metadades de marcador en t rounded a 6 decimals."""
+    out = {}
+    for t, valor in (mapa or {}).items():
+        try:
+            out[round(float(t), 6)] = valor
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _desplaca_meta(mapa, delta, marcadors):
+    """Desplaza tipus/text amb els marcadors i descarta claus òrfenes."""
+    destins = {round(float(t), 6) for t in (marcadors or ())}
+    out = {}
+    for t, valor in _normalitza_meta(mapa).items():
+        nou_t = round(t + float(delta), 6)
+        if nou_t in destins:
+            out[nou_t] = valor
+    return out
+
+
 def transforma_model_extrems(acords, seccions, trams, marcadors, durada, pla,
-                             pos=0.0, loop_a=None, loop_b=None, loop_on=False):
+                             pos=0.0, loop_a=None, loop_b=None, loop_on=False,
+                             marcador_tipus=None, marcador_text=None):
     """Transforma el model per al pla d'extrems, en una sola operació."""
     durada = float(durada)
     nou_final = float(pla["durada_nova"])
@@ -574,10 +597,14 @@ def transforma_model_extrems(acords, seccions, trams, marcadors, durada, pla,
     if not trams:
         trams = [mapa_tempo.TramMapa(0.0, durada, 120.0, "normal", "4/4")]
     marcadors = [float(t) for t in (marcadors or ())]
+    tipus_marcador = _normalitza_meta(marcador_tipus)
+    text_marcador = _normalitza_meta(marcador_text)
+    desplacament_meta = 0.0
     nova_pos = float(pos)
     nou_loop_a, nou_loop_b, nou_loop_on = loop_a, loop_b, bool(loop_on)
 
     if abs(delta_ini) > _TOL_PLA:
+        desplacament_meta = float(delta_ini)
         clips_acord = _desplaca_inici(clips_acord, delta_ini)
         clips_seccio = _desplaca_seccions(clips_seccio, delta_ini)
         trams = [replace(t, ini=float(t.ini) + delta_ini,
@@ -730,6 +757,10 @@ def transforma_model_extrems(acords, seccions, trams, marcadors, durada, pla,
         "seccions": pipeline.seccions_de_clips(seccions_noves),
         "trams": trams_meta,
         "marcadors": marcadors,
+        "marcador_tipus": _desplaca_meta(
+            tipus_marcador, desplacament_meta, marcadors),
+        "marcador_text": _desplaca_meta(
+            text_marcador, desplacament_meta, marcadors),
         "durada": nou_final,
         "pos": nova_pos,
         "loop_a": nou_loop_a,
@@ -740,7 +771,7 @@ def transforma_model_extrems(acords, seccions, trams, marcadors, durada, pla,
 
 def transforma_model(acords, seccions, trams, marcadors, durada,
                      operacio, delta, pos=0.0, loop_a=None, loop_b=None,
-                     loop_on=False):
+                     loop_on=False, marcador_tipus=None, marcador_text=None):
     """Transforma el model: delta és el tall inicial, fi objectiu o silenci."""
     durada = float(durada)
     delta = float(delta)
@@ -763,11 +794,15 @@ def transforma_model(acords, seccions, trams, marcadors, durada,
     if not trams:
         trams = [mapa_tempo.TramMapa(0.0, durada, 120.0, "normal", "4/4")]
     marcadors = [float(t) for t in (marcadors or ())]
+    tipus_marcador = _normalitza_meta(marcador_tipus)
+    text_marcador = _normalitza_meta(marcador_text)
+    desplacament_meta = 0.0
     nova_pos = float(pos)
     nou_loop_a, nou_loop_b = loop_a, loop_b
     nou_loop_on = bool(loop_on)
 
     if operacio == RETALLA_INICI:
+        desplacament_meta = -delta
         clips_acord = [
             pipeline.Clip(max(0.0, c.ini - delta), c.fi - delta, c.payload)
             for c in clips_acord if c.fi > delta]
@@ -802,6 +837,7 @@ def transforma_model(acords, seccions, trams, marcadors, durada,
             nou_loop_a = min(float(nou_loop_a), nou_final)
             nou_loop_b = min(float(nou_loop_b), nou_final)
     elif operacio == SILENCI_INICI:
+        desplacament_meta = delta
         clips_acord = [pipeline.Clip(0.0, delta, pipeline.FORAT_ACORD)] + [
             pipeline.Clip(c.ini + delta, c.fi + delta, c.payload)
             for c in clips_acord]
@@ -869,6 +905,10 @@ def transforma_model(acords, seccions, trams, marcadors, durada,
         "seccions": pipeline.seccions_de_clips(seccions_noves),
         "trams": trams_meta,
         "marcadors": marcadors,
+        "marcador_tipus": _desplaca_meta(
+            tipus_marcador, desplacament_meta, marcadors),
+        "marcador_text": _desplaca_meta(
+            text_marcador, desplacament_meta, marcadors),
         "durada": nou_final,
         "pos": nova_pos,
         "loop_a": nou_loop_a,
